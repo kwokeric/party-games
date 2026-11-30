@@ -1,6 +1,7 @@
 import { attachDrawingCanvas, renderStrokes } from "./drawing.js";
 import { setupLobby, renderLobbyPlayers } from "/shared/lobby.js";
 import { avatarEl as playAvatarEl } from "/shared/play.js";
+import { connectGame, playerIdFor } from "/shared/connection.js";
 
 const params = new URLSearchParams(location.search);
 const room = params.get("room");
@@ -12,19 +13,7 @@ const playerName = params.get("name") ?? "";
 // connection, restoring the right seat in the chain rotation) instead of
 // creating a new one with no seat at all. A brand-new tab has no copy of
 // this room's storage, so it still joins as a new player, same as before.
-let pid = null;
-if (room) {
-  const pidKey = `pg:pid:${room}`;
-  try {
-    pid = sessionStorage.getItem(pidKey);
-    if (!pid) {
-      pid = crypto.randomUUID();
-      sessionStorage.setItem(pidKey, pid);
-    }
-  } catch {
-    pid = crypto.randomUUID();
-  }
-}
+const pid = room ? playerIdFor(room) : null;
 
 const el = (id) => document.getElementById(id);
 
@@ -545,57 +534,68 @@ window.addEventListener("focus", () => {
   if (phase === "playing") tickCountdown();
 });
 
+// The stage (round, turn, dealt card…) currently on screen. Every reconnect
+// replays the current stage; re-entering it would wipe whatever this player
+// was in the middle of (a drawing, a guess, a flipped card), so a replay of
+// the stage that's already showing is skipped.
+let shownStage = null;
+
 let socket;
 
 if (!room) {
   console.warn("Telestrations loaded without a room code.");
 } else {
-  const protocol = location.protocol === "https:" ? "wss:" : "ws:";
-  const connectParams = new URLSearchParams();
-  if (isHostUrl) connectParams.set("host", "1");
-  if (playerName) connectParams.set("name", playerName);
-  if (pid) connectParams.set("pid", pid);
-  const query = connectParams.toString();
-  socket = new WebSocket(
-    `${protocol}//${location.host}/parties/telestrations/${room}${query ? `?${query}` : ""}`
-  );
-
-  socket.addEventListener("open", () => {
-    playingConnectionDotEl.className = "guess-dot connected";
-    playingConnectionTextEl.textContent = "Connected";
+  socket = connectGame({
+    party: "telestrations",
+    room,
+    params: { host: isHostUrl ? "1" : "", name: playerName, pid },
+    onStatus: (status) => {
+      // "connecting" and "reconnecting" both read as disconnected here;
+      // the shared banner says which.
+      if (status === "connected") {
+        playingConnectionDotEl.className = "guess-dot connected";
+        playingConnectionTextEl.textContent = "Connected";
+      } else {
+        playingConnectionDotEl.className = "guess-dot disconnected";
+        playingConnectionTextEl.textContent = "Disconnected";
+      }
+    },
+    onMessage: handleMessage,
   });
+}
 
-  socket.addEventListener("close", () => {
-    playingConnectionDotEl.className = "guess-dot disconnected";
-    playingConnectionTextEl.textContent = "Disconnected";
-  });
-
-  socket.addEventListener("message", (event) => {
-    const data = JSON.parse(event.data);
-    switch (data.type) {
-      case "you":
-        myId = data.id;
-        renderPlayers();
-        break;
-      case "players":
-        players = data.players;
-        phase = data.phase;
-        minPlayers = data.minPlayers;
-        maxPlayers = data.maxPlayers;
-        if (data.settings) settings = data.settings;
-        renderPlayers();
-        if (phase === "lobby") showView("lobby");
-        break;
-      case "round-start":
-        startPlaying(data.round, data.totalRounds, data.kind, data.prevEntry, data.prevAuthorId, data.durationMs, data.endsAt);
-        break;
-      case "results":
-        renderResults(data.chains);
-        break;
-      case "lobby":
-        phase = "lobby";
+function handleMessage(data) {
+  switch (data.type) {
+    case "you":
+      myId = data.id;
+      renderPlayers();
+      break;
+    case "players":
+      players = data.players;
+      phase = data.phase;
+      minPlayers = data.minPlayers;
+      maxPlayers = data.maxPlayers;
+      if (data.settings) settings = data.settings;
+      renderPlayers();
+      if (phase === "lobby") {
+        shownStage = null;
         showView("lobby");
-        break;
+      }
+      break;
+    case "round-start": {
+      const stage = `${data.round}|${data.kind}|${data.prevAuthorId}|${data.endsAt}`;
+      if (stage === shownStage) break;
+      shownStage = stage;
+      startPlaying(data.round, data.totalRounds, data.kind, data.prevEntry, data.prevAuthorId, data.durationMs, data.endsAt);
+      break;
     }
-  });
+    case "results":
+      renderResults(data.chains);
+      break;
+    case "lobby":
+      shownStage = null;
+      phase = "lobby";
+      showView("lobby");
+      break;
+  }
 }

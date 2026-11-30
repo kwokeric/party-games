@@ -1,5 +1,6 @@
 import { setupLobby, renderLobbyPlayers } from "/shared/lobby.js";
 import { avatarEl as playAvatarEl, rankEl, renderPodium } from "/shared/play.js";
+import { connectGame, playerIdFor } from "/shared/connection.js";
 
 const params = new URLSearchParams(location.search);
 const room = params.get("room");
@@ -11,19 +12,7 @@ const playerName = params.get("name") ?? "";
 // connection) instead of creating a new one with no game progress. A
 // brand-new tab has no copy of this room's storage, so it still joins as
 // a new player, same as before.
-let pid = null;
-if (room) {
-  const pidKey = `pg:pid:${room}`;
-  try {
-    pid = sessionStorage.getItem(pidKey);
-    if (!pid) {
-      pid = crypto.randomUUID();
-      sessionStorage.setItem(pidKey, pid);
-    }
-  } catch {
-    pid = crypto.randomUUID();
-  }
-}
+const pid = room ? playerIdFor(room) : null;
 
 const el = (id) => document.getElementById(id);
 
@@ -632,58 +621,69 @@ copyCodeBtn.addEventListener("click", async () => {
   }
 });
 
+// The stage (round, turn, dealt card…) currently on screen. Every reconnect
+// replays the current stage; re-entering it would wipe whatever this player
+// was in the middle of (a drawing, a guess, a flipped card), so a replay of
+// the stage that's already showing is skipped.
+let shownStage = null;
+
 let socket;
 
 if (!room) {
   console.warn("Match the Color loaded without a room code.");
 } else {
-  const protocol = location.protocol === "https:" ? "wss:" : "ws:";
-  const connectParams = new URLSearchParams();
-  if (isHostUrl) connectParams.set("host", "1");
-  if (playerName) connectParams.set("name", playerName);
-  if (pid) connectParams.set("pid", pid);
-  const query = connectParams.toString();
-  socket = new WebSocket(
-    `${protocol}//${location.host}/parties/match-the-color/${room}${query ? `?${query}` : ""}`
-  );
-
-  socket.addEventListener("open", () => {
-    playingConnectionDotEl.className = "guess-dot connected";
-    playingConnectionTextEl.textContent = "Connected";
-    revealConnectionDotEl.className = "guess-dot connected";
-    revealConnectionTextEl.textContent = "Connected";
+  socket = connectGame({
+    party: "match-the-color",
+    room,
+    params: { host: isHostUrl ? "1" : "", name: playerName, pid },
+    onStatus: (status) => {
+      // "connecting" and "reconnecting" both read as disconnected here;
+      // the shared banner says which.
+      if (status === "connected") {
+        playingConnectionDotEl.className = "guess-dot connected";
+        playingConnectionTextEl.textContent = "Connected";
+        revealConnectionDotEl.className = "guess-dot connected";
+        revealConnectionTextEl.textContent = "Connected";
+      } else {
+        playingConnectionDotEl.className = "guess-dot disconnected";
+        playingConnectionTextEl.textContent = "Disconnected";
+        revealConnectionDotEl.className = "guess-dot disconnected";
+        revealConnectionTextEl.textContent = "Disconnected";
+      }
+    },
+    onMessage: handleMessage,
   });
+}
 
-  socket.addEventListener("close", () => {
-    playingConnectionDotEl.className = "guess-dot disconnected";
-    playingConnectionTextEl.textContent = "Disconnected";
-    revealConnectionDotEl.className = "guess-dot disconnected";
-    revealConnectionTextEl.textContent = "Disconnected";
-  });
-
-  socket.addEventListener("message", (event) => {
-    const data = JSON.parse(event.data);
-    switch (data.type) {
-      case "you":
-        myId = data.id;
-        renderPlayers();
-        break;
-      case "players":
-        players = data.players;
-        phase = data.phase;
-        if (data.settings) settings = data.settings;
-        renderPlayers();
-        if (phase === "lobby") showView("lobby");
-        break;
-      case "round-start":
-        startPlaying(data.roundNumber, data.maxRounds, data.target, data.durationMs, data.endsAt);
-        break;
-      case "reveal":
-        showReveal(data.roundNumber, data.maxRounds, data.target, data.results);
-        break;
-      case "final":
-        showFinal(data.maxRounds, data.standings);
-        break;
+function handleMessage(data) {
+  switch (data.type) {
+    case "you":
+      myId = data.id;
+      renderPlayers();
+      break;
+    case "players":
+      players = data.players;
+      phase = data.phase;
+      if (data.settings) settings = data.settings;
+      renderPlayers();
+      if (phase === "lobby") {
+        shownStage = null;
+        showView("lobby");
+      }
+      break;
+    case "round-start": {
+      const stage = `${data.roundNumber}|${JSON.stringify(data.target)}|${data.endsAt}`;
+      if (stage === shownStage) break;
+      shownStage = stage;
+      startPlaying(data.roundNumber, data.maxRounds, data.target, data.durationMs, data.endsAt);
+      break;
     }
-  });
+    case "reveal":
+      showReveal(data.roundNumber, data.maxRounds, data.target, data.results);
+      break;
+    case "final":
+      shownStage = null;
+      showFinal(data.maxRounds, data.standings);
+      break;
+  }
 }

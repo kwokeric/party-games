@@ -1,5 +1,6 @@
 import { setupLobby, renderLobbyPlayers } from "/shared/lobby.js";
 import { avatarEl as playAvatarEl } from "/shared/play.js";
+import { connectGame, playerIdFor } from "/shared/connection.js";
 
 const params = new URLSearchParams(location.search);
 const room = params.get("room");
@@ -9,19 +10,7 @@ const playerName = params.get("name") ?? "";
 // Minted once per room and kept in sessionStorage, so refreshing this tab
 // reconnects as the SAME player (the server re-attaches this id to the new
 // connection and replays their word) instead of creating a new one.
-let pid = null;
-if (room) {
-  const pidKey = `pg:pid:${room}`;
-  try {
-    pid = sessionStorage.getItem(pidKey);
-    if (!pid) {
-      pid = crypto.randomUUID();
-      sessionStorage.setItem(pidKey, pid);
-    }
-  } catch {
-    pid = crypto.randomUUID();
-  }
-}
+const pid = room ? playerIdFor(room) : null;
 
 const el = (id) => document.getElementById(id);
 
@@ -600,54 +589,61 @@ copyCodeBtn.addEventListener("click", async () => {
 // loaded can overflow once it swaps in — fit again once it's ready.
 document.fonts?.ready.then(() => render());
 
+// The stage (round, turn, dealt card…) currently on screen. Every reconnect
+// replays the current stage; re-entering it would wipe whatever this player
+// was in the middle of (a drawing, a guess, a flipped card), so a replay of
+// the stage that's already showing is skipped.
+let shownStage = null;
+
 let socket;
 
 if (!room) {
   console.warn("Imposter loaded without a room code.");
 } else {
-  const protocol = location.protocol === "https:" ? "wss:" : "ws:";
-  const connectParams = new URLSearchParams();
-  if (isHostUrl) connectParams.set("host", "1");
-  if (playerName) connectParams.set("name", playerName);
-  if (pid) connectParams.set("pid", pid);
-  const query = connectParams.toString();
-  socket = new WebSocket(`${protocol}//${location.host}/parties/imposter/${room}${query ? `?${query}` : ""}`);
-
-  socket.addEventListener("message", (event) => {
-    const data = JSON.parse(event.data);
-    switch (data.type) {
-      case "you":
-        myId = data.id;
-        break;
-      case "players":
-        players = data.players;
-        phase = data.phase;
-        minPlayers = data.minPlayers;
-        maxPlayers = data.maxPlayers;
-        settings = data.settings;
-        categories = data.categories;
-        roster = data.roster;
-        myVote = data.myVote;
-        if (phase === "lobby") {
-          myWord = null;
-          results = null;
-        }
-        break;
-      case "word":
-        // A fresh deal (or a reconnect replaying the current one) — start
-        // the card face-down with nothing picked.
-        myWord = data;
-        results = null;
-        delete imposterRevealEl.dataset.key;
-        flipped = false;
-        hasLooked = false;
-        pickedId = null;
-        peeking = false;
-        break;
-      case "results":
-        results = data;
-        break;
-    }
-    render();
+  socket = connectGame({
+    party: "imposter",
+    room,
+    params: { host: isHostUrl ? "1" : "", name: playerName, pid },
+    onMessage: handleMessage,
   });
+}
+
+function handleMessage(data) {
+  switch (data.type) {
+    case "you":
+      myId = data.id;
+      break;
+    case "players":
+      players = data.players;
+      phase = data.phase;
+      minPlayers = data.minPlayers;
+      maxPlayers = data.maxPlayers;
+      settings = data.settings;
+      categories = data.categories;
+      roster = data.roster;
+      myVote = data.myVote;
+      if (phase === "lobby") {
+        shownStage = null;
+        myWord = null;
+        results = null;
+      }
+      break;
+    case "word":
+      // A reconnect replays the deal that's already showing; keep the card
+      // as it is. A fresh deal starts face-down with nothing picked.
+      if (JSON.stringify(data) === shownStage) break;
+      shownStage = JSON.stringify(data);
+      myWord = data;
+      results = null;
+      delete imposterRevealEl.dataset.key;
+      flipped = false;
+      hasLooked = false;
+      pickedId = null;
+      peeking = false;
+      break;
+    case "results":
+      results = data;
+      break;
+  }
+  render();
 }

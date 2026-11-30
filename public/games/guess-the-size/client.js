@@ -1,5 +1,6 @@
 import { setupLobby, renderLobbyPlayers } from "/shared/lobby.js";
 import { avatarEl as playAvatarEl, rankEl, renderPodium } from "/shared/play.js";
+import { connectGame, playerIdFor } from "/shared/connection.js";
 
 const params = new URLSearchParams(location.search);
 const room = params.get("room");
@@ -11,19 +12,7 @@ const playerName = params.get("name") ?? "";
 // connection) instead of creating a new one with no game progress. A
 // brand-new tab has no copy of this room's storage, so it still joins as
 // a new player, same as before.
-let pid = null;
-if (room) {
-  const pidKey = `pg:pid:${room}`;
-  try {
-    pid = sessionStorage.getItem(pidKey);
-    if (!pid) {
-      pid = crypto.randomUUID();
-      sessionStorage.setItem(pidKey, pid);
-    }
-  } catch {
-    pid = crypto.randomUUID();
-  }
-}
+const pid = room ? playerIdFor(room) : null;
 
 const el = (id) => document.getElementById(id);
 
@@ -481,6 +470,9 @@ async function startGuessing(objectA, objectB, durationMs, endsAt, roundNumber, 
     setObjectVisual(objectAImg, objectA.svg),
     setObjectVisual(objectBImg, objectB.svg),
   ]);
+  // A reload during the reveal receives round-start and reveal back to
+  // back; if the reveal won the race while images loaded, stay on it.
+  if (phase !== "guessing") return;
   renderObjectA();
   renderObjectB();
   // positionObjectB() measures object A's rendered box, which only has
@@ -821,6 +813,12 @@ copyCodeBtn.addEventListener("click", async () => {
   }
 });
 
+// The stage (round, turn, dealt card…) currently on screen. Every reconnect
+// replays the current stage; re-entering it would wipe whatever this player
+// was in the middle of (a drawing, a guess, a flipped card), so a replay of
+// the stage that's already showing is skipped.
+let shownStage = null;
+
 let socket;
 
 if (!room) {
@@ -828,53 +826,58 @@ if (!room) {
   // room code display already falls back to "(none)" in this case.
   console.warn("Guess the Size loaded without a room code.");
 } else {
-  const protocol = location.protocol === "https:" ? "wss:" : "ws:";
-  const connectParams = new URLSearchParams();
-  if (isHostUrl) connectParams.set("host", "1");
-  if (playerName) connectParams.set("name", playerName);
-  if (pid) connectParams.set("pid", pid);
-  const query = connectParams.toString();
-  socket = new WebSocket(
-    `${protocol}//${location.host}/parties/guess-the-size/${room}${query ? `?${query}` : ""}`
-  );
-
-  socket.addEventListener("open", () => {
-    guessConnectionDotEl.className = "guess-dot connected";
-    guessConnectionTextEl.textContent = "Connected";
-    revealConnectionDotEl.className = "guess-dot connected";
-    revealConnectionTextEl.textContent = "Connected";
+  socket = connectGame({
+    party: "guess-the-size",
+    room,
+    params: { host: isHostUrl ? "1" : "", name: playerName, pid },
+    onStatus: (status) => {
+      // "connecting" and "reconnecting" both read as disconnected here;
+      // the shared banner says which.
+      if (status === "connected") {
+        guessConnectionDotEl.className = "guess-dot connected";
+        guessConnectionTextEl.textContent = "Connected";
+        revealConnectionDotEl.className = "guess-dot connected";
+        revealConnectionTextEl.textContent = "Connected";
+      } else {
+        guessConnectionDotEl.className = "guess-dot disconnected";
+        guessConnectionTextEl.textContent = "Disconnected";
+        revealConnectionDotEl.className = "guess-dot disconnected";
+        revealConnectionTextEl.textContent = "Disconnected";
+      }
+    },
+    onMessage: handleMessage,
   });
+}
 
-  socket.addEventListener("close", () => {
-    guessConnectionDotEl.className = "guess-dot disconnected";
-    guessConnectionTextEl.textContent = "Disconnected";
-    revealConnectionDotEl.className = "guess-dot disconnected";
-    revealConnectionTextEl.textContent = "Disconnected";
-  });
-
-  socket.addEventListener("message", (event) => {
-    const data = JSON.parse(event.data);
-    switch (data.type) {
-      case "you":
-        myId = data.id;
-        renderPlayers();
-        break;
-      case "players":
-        players = data.players;
-        phase = data.phase;
-        if (data.settings) settings = data.settings;
-        renderPlayers();
-        if (phase === "lobby") showView("lobby");
-        break;
-      case "round-start":
-        startGuessing(data.objectA, data.objectB, data.durationMs, data.endsAt, data.roundNumber, data.maxRounds);
-        break;
-      case "reveal":
-        showReveal(data.roundNumber, data.maxRounds, data.objectBTrueLength_m, data.guesses);
-        break;
-      case "final":
-        showFinal(data.maxRounds, data.standings);
-        break;
+function handleMessage(data) {
+  switch (data.type) {
+    case "you":
+      myId = data.id;
+      renderPlayers();
+      break;
+    case "players":
+      players = data.players;
+      phase = data.phase;
+      if (data.settings) settings = data.settings;
+      renderPlayers();
+      if (phase === "lobby") {
+        shownStage = null;
+        showView("lobby");
+      }
+      break;
+    case "round-start": {
+      const stage = `${data.roundNumber}|${data.objectA.id}|${data.objectB.id}|${data.endsAt}`;
+      if (stage === shownStage) break;
+      shownStage = stage;
+      startGuessing(data.objectA, data.objectB, data.durationMs, data.endsAt, data.roundNumber, data.maxRounds);
+      break;
     }
-  });
+    case "reveal":
+      showReveal(data.roundNumber, data.maxRounds, data.objectBTrueLength_m, data.guesses);
+      break;
+    case "final":
+      shownStage = null;
+      showFinal(data.maxRounds, data.standings);
+      break;
+  }
 }

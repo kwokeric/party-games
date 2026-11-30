@@ -970,3 +970,65 @@
     flex: 1;
   }
 }
+
+/* Connection banner (see /shared/connection.js). Not scoped to
+   .lobby-view: it floats over every screen, lobby or in-game. */
+.conn-banner {
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 24px);
+  padding: 10px 14px;
+  border-radius: 999px;
+  background: #1f1d1a;
+  color: #fff;
+  font: 600 14px/1.2 Inter, system-ui, -apple-system, sans-serif;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+}
+
+.conn-banner[hidden] {
+  display: none;
+}
+
+.conn-banner-spinner {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: conn-spin 0.8s linear infinite;
+}
+
+.conn-banner-retry {
+  flex: none;
+  margin-left: 4px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: #1f6feb;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.conn-banner-retry[hidden] {
+  display: none;
+}
+
+@keyframes conn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .conn-banner-spinner {
+    animation-duration: 2.4s;
+  }
+}

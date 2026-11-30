@@ -1,9 +1,9 @@
 import {
-  Server,
   type Connection,
   type ConnectionContext,
   type WSMessage,
 } from "partyserver";
+import { GameServer } from "../game-server";
 import objects from "../../public/games/guess-the-size/objects.json";
 
 // Max/min allowed size ratio between the two objects in a round. Keeping a
@@ -90,7 +90,9 @@ function scoreGuess(guess: number, trueLength: number): number {
   return Math.round(100 * Math.max(0, 1 - logRatio / logCap));
 }
 
-export default class GuessTheSize extends Server {
+export default class GuessTheSize extends GameServer<Player> {
+  persistKeys = ["players", "phase", "round", "roundNumber", "roundEndsAt", "maxRounds", "roundDurationMs"];
+
   players = new Map<string, Player>();
   // Maps a live connection id to the stable player id that owns it, so a
   // reconnect (which always arrives as a brand new connection) can be
@@ -133,8 +135,10 @@ export default class GuessTheSize extends Server {
     this.connIndex.set(connection.id, pid);
 
     connection.send(JSON.stringify({ type: "you", id: pid }));
-    this.sendStateTo(connection);
+    // Players first, so the replayed state below can rely on the roster
+    // (names, colors) already being there.
     this.broadcastPlayers();
+    this.sendStateTo(connection);
   }
 
   // Finds the player behind whichever connection sent a message — never
@@ -154,12 +158,11 @@ export default class GuessTheSize extends Server {
     // longer the current connection for this seat.
     if (!player || player.connectionId !== connection.id) return;
 
-    if (this.phase === "lobby") {
-      this.players.delete(pid);
-    } else {
-      player.connectionId = null;
-      player.connected = false;
-    }
+    // In the lobby the seat is only removed if they don't come back soon
+    // (see GameServer), so a phone blinking offline keeps its place.
+    player.connectionId = null;
+    player.connected = false;
+    if (this.phase === "lobby") this.removeFromLobbyLater(pid);
     this.broadcastPlayers();
     // Someone might have been the last player the group was waiting on.
     this.checkAllGuessed();

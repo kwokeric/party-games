@@ -1,0 +1,281 @@
+// The realtime connection every game uses: one WebSocket to the game's
+// room that keeps itself alive. Phones drop sockets all the time (screen
+// lock, switching apps, wifi to cellular), so this:
+//
+// - reconnects automatically with backoff whenever the socket closes;
+// - reconnects right away when the page becomes visible again or the
+//   network comes back, instead of waiting out the backoff;
+// - sends a heartbeat, because a phone waking from sleep often holds a
+//   socket that looks open but is dead and never fires "close";
+// - shows a small banner while it's connecting or reconnecting.
+//
+// The server replays the current game state on every connect, so each
+// game's message handler doubles as its "catch up after reconnect" path.
+
+const HEARTBEAT_MS = 15_000;
+const PONG_TIMEOUT_MS = 5_000;
+const BACKOFF_MS = [500, 1000, 2000, 3000, 5000];
+// Don't flash the banner for drops that recover almost instantly.
+const BANNER_DELAY_MS = 1200;
+// After this many failed attempts in a row, the banner offers a manual retry.
+const ATTEMPTS_BEFORE_RETRY_BUTTON = 4;
+const MAX_QUEUED = 50;
+
+function randomId() {
+  // crypto.randomUUID only exists on newer browsers (iOS 15.4+) and only on
+  // https or localhost, so phones on an older OS or a LAN http:// address
+  // need the fallbacks. Calling it unguarded crashed the whole page.
+  try {
+    if (crypto.randomUUID) return crypto.randomUUID();
+  } catch {}
+  try {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  } catch {}
+  return Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+}
+
+/**
+ * This tab's player id for a room. Kept in sessionStorage, so a refresh or
+ * a reconnect comes back as the SAME player (the server re-attaches the id
+ * to the new connection), while a different tab joins as someone new.
+ */
+export function playerIdFor(room) {
+  const key = `pg:pid:${room}`;
+  try {
+    let pid = sessionStorage.getItem(key);
+    if (!pid) {
+      pid = randomId();
+      sessionStorage.setItem(key, pid);
+    }
+    return pid;
+  } catch {
+    return randomId();
+  }
+}
+
+/**
+ * Opens a self-healing connection to `/parties/<party>/<room>`.
+ *
+ * @param {{
+ *   party: string,
+ *   room: string,
+ *   params?: Record<string, string>,
+ *   onMessage: (data: any) => void,
+ *   onStatus?: (status: "connecting" | "connected" | "reconnecting") => void,
+ * }} options
+ * @returns {{ send: (data: string) => void }} Messages sent while
+ *   disconnected are queued and delivered as soon as the socket reopens, so
+ *   a tap during a brief drop isn't silently lost while the screen has
+ *   already moved on. The server checks every message against the current
+ *   phase, so one that's gone stale by then is simply ignored.
+ */
+export function connectGame({ party, room, params = {}, onMessage, onStatus }) {
+  const protocol = location.protocol === "https:" ? "wss:" : "ws:";
+  const query = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString();
+  const url = `${protocol}//${location.host}/parties/${party}/${room}${query ? `?${query}` : ""}`;
+
+  let ws = null;
+  let everConnected = false;
+  let failedAttempts = 0;
+  let reconnectTimer = null;
+  let heartbeatTimer = null;
+  let pongTimer = null;
+  let outbox = [];
+
+  const banner = createBanner(() => reconnectNow());
+
+  function setStatus(status) {
+    onStatus?.(status);
+    if (status === "connected") {
+      banner.hide();
+    } else {
+      banner.show(status === "connecting" ? "Connecting…" : "Reconnecting…", failedAttempts >= ATTEMPTS_BEFORE_RETRY_BUTTON);
+    }
+  }
+
+  function open() {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+    setStatus(everConnected ? "reconnecting" : "connecting");
+
+    let socket;
+    try {
+      socket = new WebSocket(url);
+    } catch {
+      scheduleReconnect();
+      return;
+    }
+    ws = socket;
+
+    socket.addEventListener("open", () => {
+      if (ws !== socket) return;
+      everConnected = true;
+      failedAttempts = 0;
+      setStatus("connected");
+      startHeartbeat();
+      const pending = outbox;
+      outbox = [];
+      for (const data of pending) socket.send(data);
+    });
+
+    socket.addEventListener("message", (event) => {
+      if (ws !== socket) return;
+      // Any traffic proves the socket is alive.
+      clearTimeout(pongTimer);
+      pongTimer = null;
+      if (event.data === "pong") return;
+      let data;
+      try {
+        data = JSON.parse(event.data);
+      } catch {
+        return;
+      }
+      onMessage(data);
+    });
+
+    // "error" is always followed by "close", so close handles both.
+    socket.addEventListener("close", () => {
+      if (ws !== socket) return;
+      ws = null;
+      stopHeartbeat();
+      failedAttempts++;
+      setStatus("reconnecting");
+      scheduleReconnect();
+    });
+  }
+
+  function scheduleReconnect() {
+    if (reconnectTimer) return;
+    const delay = BACKOFF_MS[Math.min(failedAttempts, BACKOFF_MS.length - 1)];
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      open();
+    }, delay);
+  }
+
+  // Drops whatever socket we have (even one that claims to be open) and
+  // dials again immediately.
+  function reconnectNow() {
+    const old = ws;
+    ws = null;
+    stopHeartbeat();
+    if (old) {
+      try {
+        old.close();
+      } catch {}
+    }
+    open();
+  }
+
+  // Sends a ping and gives the server a few seconds to answer. No answer
+  // means the socket is dead even if the browser hasn't noticed yet.
+  function checkAlive() {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    if (pongTimer) return;
+    try {
+      ws.send("ping");
+    } catch {
+      reconnectNow();
+      return;
+    }
+    pongTimer = setTimeout(() => {
+      pongTimer = null;
+      reconnectNow();
+    }, PONG_TIMEOUT_MS);
+  }
+
+  function startHeartbeat() {
+    stopHeartbeat();
+    heartbeatTimer = setInterval(checkAlive, HEARTBEAT_MS);
+  }
+
+  function stopHeartbeat() {
+    clearInterval(heartbeatTimer);
+    clearTimeout(pongTimer);
+    heartbeatTimer = null;
+    pongTimer = null;
+  }
+
+  // Coming back to the tab (unlocking the phone, switching back from
+  // another app) or getting the network back: don't wait for the backoff
+  // timer or the next heartbeat.
+  function wake() {
+    if (document.visibilityState === "hidden") return;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      checkAlive();
+    } else if (!ws || ws.readyState !== WebSocket.CONNECTING) {
+      failedAttempts = 0;
+      open();
+    }
+  }
+  document.addEventListener("visibilitychange", wake);
+  window.addEventListener("online", wake);
+  window.addEventListener("focus", wake);
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) wake();
+  });
+
+  open();
+
+  return {
+    send(data) {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        try {
+          ws.send(data);
+          return;
+        } catch {}
+      }
+      outbox.push(data);
+      // A long outage shouldn't pile up an unbounded backlog (Telestrations
+      // sends a draft after every stroke); the newest messages matter most.
+      if (outbox.length > MAX_QUEUED) outbox = outbox.slice(-MAX_QUEUED);
+    },
+  };
+}
+
+function createBanner(onRetry) {
+  let el = null;
+  let textEl = null;
+  let retryBtn = null;
+  let showTimer = null;
+
+  function ensure() {
+    if (el) return;
+    el = document.createElement("div");
+    el.className = "conn-banner";
+    el.setAttribute("role", "status");
+    el.setAttribute("aria-live", "polite");
+    el.hidden = true;
+    const spinner = document.createElement("span");
+    spinner.className = "conn-banner-spinner";
+    spinner.setAttribute("aria-hidden", "true");
+    textEl = document.createElement("span");
+    retryBtn = document.createElement("button");
+    retryBtn.type = "button";
+    retryBtn.className = "conn-banner-retry";
+    retryBtn.textContent = "Retry now";
+    retryBtn.hidden = true;
+    retryBtn.addEventListener("click", onRetry);
+    el.append(spinner, textEl, retryBtn);
+    document.body.appendChild(el);
+  }
+
+  return {
+    show(text, offerRetry) {
+      ensure();
+      textEl.textContent = offerRetry ? "Can't reach the game. Still trying…" : text;
+      retryBtn.hidden = !offerRetry;
+      if (!el.hidden || showTimer) return;
+      showTimer = setTimeout(() => {
+        showTimer = null;
+        el.hidden = false;
+      }, BANNER_DELAY_MS);
+    },
+    hide() {
+      clearTimeout(showTimer);
+      showTimer = null;
+      if (el) el.hidden = true;
+    },
+  };
+}

@@ -1,9 +1,9 @@
 import {
-  Server,
   type Connection,
   type ConnectionContext,
   type WSMessage,
 } from "partyserver";
+import { GameServer } from "../game-server";
 import prompts from "../../public/games/telestrations/prompts.json";
 
 // The full chain-rotation engine (rotation math, private per-turn delivery,
@@ -95,7 +95,9 @@ function sanitizeStrokes(input: unknown): Point[][] {
   return strokes;
 }
 
-export default class Telestrations extends Server {
+export default class Telestrations extends GameServer<Player> {
+  persistKeys = ["players", "phase", "roundDurationMs", "difficulty", "playerOrder", "chains", "round", "roundEndsAt", "submittedIds", "drafts"];
+
   players = new Map<string, Player>();
   // Maps a live connection id to the stable player id that owns it, so a
   // reconnect (which always arrives as a brand new connection) can be
@@ -151,8 +153,10 @@ export default class Telestrations extends Server {
     this.connIndex.set(connection.id, pid);
 
     connection.send(JSON.stringify({ type: "you", id: pid }));
-    this.sendStateTo(connection);
+    // Players first, so the replayed state below can rely on the roster
+    // (names, colors) already being there.
     this.broadcastPlayers();
+    this.sendStateTo(connection);
   }
 
   // Finds the player behind whichever connection sent a message — never
@@ -179,12 +183,11 @@ export default class Telestrations extends Server {
     // pid) should come back as host if they left as host — hasHost()
     // below is what lets a DIFFERENT player claim the role if the
     // original host never returns.
-    if (this.phase === "lobby") {
-      this.players.delete(pid);
-    } else {
-      player.connectionId = null;
-      player.connected = false;
-    }
+    // In the lobby the seat is only removed if they don't come back soon
+    // (see GameServer), so a phone blinking offline keeps its place.
+    player.connectionId = null;
+    player.connected = false;
+    if (this.phase === "lobby") this.removeFromLobbyLater(pid);
     this.broadcastPlayers();
     this.checkAllSubmitted();
   }

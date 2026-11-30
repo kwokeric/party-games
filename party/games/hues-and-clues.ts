@@ -1,9 +1,9 @@
 import {
-  Server,
   type Connection,
   type ConnectionContext,
   type WSMessage,
 } from "partyserver";
+import { GameServer } from "../game-server";
 
 // Each round: one player (the clue-giver) privately gets 4 random cells on
 // the grid, picks one as their secret target, then gives everyone a single
@@ -138,7 +138,9 @@ function isValidCell(value: unknown): value is Cell {
   );
 }
 
-export default class HuesAndClues extends Server {
+export default class HuesAndClues extends GameServer<Player> {
+  persistKeys = ["players", "phase", "guessDurationMs", "playerOrder", "turnIndex", "cardOptions", "targetCell", "guessOrder", "guessTurnIndex", "guessRound", "occupiedCells", "roundEndsAt", "clue1", "clue2", "guesses1", "guesses2", "lastReveal"];
+
   players = new Map<string, Player>();
   // Maps a live connection id to the stable player id that owns it, so a
   // reconnect (which always arrives as a brand new connection) can be
@@ -172,6 +174,11 @@ export default class HuesAndClues extends Server {
 
   roundEndsAt = 0;
 
+  // The current round's reveal message, kept so a player who refreshes
+  // during the reveal sees it (and its Continue button) again instead of
+  // stalling everyone else waiting on their ready.
+  lastReveal: string | null = null;
+
   onConnect(connection: Connection, ctx: ConnectionContext) {
     const url = new URL(ctx.request.url);
     // The client mints and persists this in sessionStorage per room, so a
@@ -202,8 +209,10 @@ export default class HuesAndClues extends Server {
     this.connIndex.set(connection.id, pid);
 
     connection.send(JSON.stringify({ type: "you", id: pid }));
-    this.sendStateTo(connection);
+    // Players first, so the replayed state below can rely on the roster
+    // (names, colors) already being there.
     this.broadcastPlayers();
+    this.sendStateTo(connection);
   }
 
   // Finds the player behind whichever connection sent a message — never
@@ -232,12 +241,11 @@ export default class HuesAndClues extends Server {
     // original host never returns. A disconnect mid-guess needs no
     // special handling beyond this — if it's currently their turn, the
     // per-turn alarm skips them like any other stall.
-    if (this.phase === "lobby") {
-      this.players.delete(pid);
-    } else {
-      player.connectionId = null;
-      player.connected = false;
-    }
+    // In the lobby the seat is only removed if they don't come back soon
+    // (see GameServer), so a phone blinking offline keeps its place.
+    player.connectionId = null;
+    player.connected = false;
+    if (this.phase === "lobby") this.removeFromLobbyLater(pid);
     this.broadcastPlayers();
   }
 
@@ -358,6 +366,13 @@ export default class HuesAndClues extends Server {
         clueGiverName: this.players.get(clueGiverId ?? "")?.name ?? "?",
         isClueGiver,
         cardOptions: isClueGiver ? this.cardOptions : undefined,
+        // Which card the clue-giver already locked in, so a refresh lands
+        // them back on the clue step for THAT color instead of offering
+        // the cards again (a second pick is ignored server-side).
+        pickedIndex:
+          isClueGiver && this.targetCell
+            ? this.cardOptions.findIndex((c) => c.col === this.targetCell!.col && c.row === this.targetCell!.row)
+            : undefined,
         durationMs: TURN_DURATION_MS,
         endsAt: this.roundEndsAt,
       })
@@ -582,19 +597,18 @@ export default class HuesAndClues extends Server {
     this.phase = "reveal";
     for (const p of this.players.values()) p.ready = false;
 
-    this.broadcast(
-      JSON.stringify({
-        type: "reveal",
-        round: this.turnIndex + 1,
-        totalRounds: this.playerOrder.length,
-        target,
-        clue1: this.clue1,
-        clue2: this.clue2,
-        clueGiverName: this.players.get(clueGiverId ?? "")?.name ?? "?",
-        round1Pins: this.pinsForRound(1),
-        results,
-      })
-    );
+    this.lastReveal = JSON.stringify({
+      type: "reveal",
+      round: this.turnIndex + 1,
+      totalRounds: this.playerOrder.length,
+      target,
+      clue1: this.clue1,
+      clue2: this.clue2,
+      clueGiverName: this.players.get(clueGiverId ?? "")?.name ?? "?",
+      round1Pins: this.pinsForRound(1),
+      results,
+    });
+    this.broadcast(this.lastReveal);
     this.broadcastPlayers();
   }
 
@@ -693,12 +707,11 @@ export default class HuesAndClues extends Server {
       connection.send(JSON.stringify(this.clue2Payload(player.id)));
     } else if (this.phase === "guessing") {
       connection.send(JSON.stringify(this.guessTurnPayload()));
+    } else if (this.phase === "reveal" && this.lastReveal) {
+      connection.send(this.lastReveal);
     } else if (this.phase === "final") {
       connection.send(JSON.stringify({ type: "final", standings: this.computeStandings() }));
     }
-    // "reveal" has no reconnect replay — a refreshed client just waits for
-    // the next broadcast, same accepted limitation as the rest of this
-    // codebase around reconnect identity.
   }
 
   broadcastPlayers() {

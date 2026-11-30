@@ -1,4 +1,5 @@
-import { Server, type Connection, type ConnectionContext, type WSMessage } from "partyserver";
+import { type Connection, type ConnectionContext, type WSMessage } from "partyserver";
+import { GameServer } from "../game-server";
 import words from "../../public/games/imposter/words.json";
 
 // Everyone but the imposter(s) privately gets the same secret word; the
@@ -69,7 +70,9 @@ function shuffle<T>(items: T[]): T[] {
   return arr;
 }
 
-export default class Imposter extends Server {
+export default class Imposter extends GameServer<Player> {
+  persistKeys = ["players", "phase", "settings", "roster", "imposterIds", "entry", "categoryName", "firstPlayerId", "results", "usedWords"];
+
   players = new Map<string, Player>();
   // Maps a live connection id to the stable player id that owns it, so a
   // reconnect (which always arrives as a brand new connection) can be
@@ -124,8 +127,10 @@ export default class Imposter extends Server {
     this.connIndex.set(connection.id, pid);
 
     connection.send(JSON.stringify({ type: "you", id: pid }));
-    this.sendStateTo(connection);
+    // Players first, so the replayed state below can rely on the roster
+    // (names, colors) already being there.
     this.broadcastPlayers();
+    this.sendStateTo(connection);
   }
 
   // Finds the player behind whichever connection sent a message — never
@@ -145,12 +150,11 @@ export default class Imposter extends Server {
     // longer the current connection for this seat.
     if (!player || player.connectionId !== connection.id) return;
 
-    if (this.phase === "lobby") {
-      this.players.delete(pid);
-    } else {
-      player.connectionId = null;
-      player.connected = false;
-    }
+    // In the lobby the seat is only removed if they don't come back soon
+    // (see GameServer), so a phone blinking offline keeps its place.
+    player.connectionId = null;
+    player.connected = false;
+    if (this.phase === "lobby") this.removeFromLobbyLater(pid);
     this.broadcastPlayers();
     // Someone leaving can be the last thing a phase was waiting on.
     this.checkAllSeen();

@@ -1,6 +1,7 @@
 import { buildGrid, initPanZoom, cellColor, COL_LETTERS } from "./grid.js";
 import { setupLobby, renderLobbyPlayers } from "/shared/lobby.js";
 import { avatarEl as playAvatarEl, renderPodium } from "/shared/play.js";
+import { connectGame, playerIdFor } from "/shared/connection.js";
 
 const params = new URLSearchParams(location.search);
 const room = params.get("room");
@@ -12,19 +13,7 @@ const playerName = params.get("name") ?? "";
 // connection, restoring the right seat in the turn order) instead of
 // creating a new one with no seat at all. A brand-new tab has no copy of
 // this room's storage, so it still joins as a new player, same as before.
-let pid = null;
-if (room) {
-  const pidKey = `pg:pid:${room}`;
-  try {
-    pid = sessionStorage.getItem(pidKey);
-    if (!pid) {
-      pid = crypto.randomUUID();
-      sessionStorage.setItem(pidKey, pid);
-    }
-  } catch {
-    pid = crypto.randomUUID();
-  }
-}
+const pid = room ? playerIdFor(room) : null;
 
 const el = (id) => document.getElementById(id);
 
@@ -564,6 +553,13 @@ function startTurn(data) {
     clueInput.disabled = false;
     submitClueBtn.disabled = true;
     submitClueBtn.textContent = "Send clue";
+
+    // Refreshed after already locking in a card: go straight back to the
+    // clue step for that card.
+    if (typeof data.pickedIndex === "number" && cardOptions[data.pickedIndex]) {
+      pickedCardIndex = data.pickedIndex;
+      showClueStep();
+    }
   } else {
     turnStepLabelEl.textContent = `Round ${data.round} of ${data.totalRounds}`;
     waitingForClueBody.hidden = false;
@@ -822,9 +818,13 @@ function renderFinal(standings) {
 
 confirmCardBtn.addEventListener("click", () => {
   if (pickedCardIndex === null) return;
-  pickedCard = cardOptions[pickedCardIndex];
   socket?.send(JSON.stringify({ type: "pick-card", index: pickedCardIndex }));
+  showClueStep();
+});
 
+// From the card draw to writing the first clue for pickedCardIndex.
+function showClueStep() {
+  pickedCard = cardOptions[pickedCardIndex];
   cardDrawBody.hidden = true;
   giveClueBody.hidden = false;
   cardPickNote.hidden = true;
@@ -832,7 +832,7 @@ confirmCardBtn.addEventListener("click", () => {
   submitClueBtn.hidden = false;
   renderMineGrid();
   minePanZoom.reset();
-});
+}
 
 clueInput.addEventListener("input", () => {
   submitClueBtn.disabled = clueInput.value.trim().length === 0;
@@ -907,58 +907,72 @@ copyCodeBtn.addEventListener("click", async () => {
   }
 });
 
+// The stage (round, turn, dealt card…) currently on screen. Every reconnect
+// replays the current stage; re-entering it would wipe whatever this player
+// was in the middle of (a drawing, a guess, a flipped card), so a replay of
+// the stage that's already showing is skipped.
+let shownStage = null;
+
 let socket;
 
 if (!room) {
   console.warn("Hues and Clues loaded without a room code.");
 } else {
-  const protocol = location.protocol === "https:" ? "wss:" : "ws:";
-  const connectParams = new URLSearchParams();
-  if (isHostUrl) connectParams.set("host", "1");
-  if (playerName) connectParams.set("name", playerName);
-  if (pid) connectParams.set("pid", pid);
-  const query = connectParams.toString();
-  socket = new WebSocket(
-    `${protocol}//${location.host}/parties/hues-and-clues/${room}${query ? `?${query}` : ""}`
-  );
-
-  socket.addEventListener("message", (event) => {
-    const data = JSON.parse(event.data);
-    switch (data.type) {
-      case "you":
-        myId = data.id;
-        renderPlayers();
-        break;
-      case "players":
-        players = data.players;
-        phase = data.phase;
-        minPlayers = data.minPlayers;
-        maxPlayers = data.maxPlayers;
-        clueGiverId = data.clueGiverId;
-        if (data.settings) settings = data.settings;
-        globalColorMap = colorMapFor(players);
-        renderPlayers();
-        if (phase === "lobby") showView("lobby");
-        break;
-      case "turn-start":
-        startTurn(data);
-        break;
-      case "clue2-start":
-        startClue2(data);
-        break;
-      case "guess-turn":
-        startGuessTurn(data);
-        break;
-      case "reveal":
-        renderReveal(data);
-        break;
-      case "final":
-        renderFinal(data.standings);
-        break;
-      case "lobby":
-        phase = "lobby";
-        showView("lobby");
-        break;
-    }
+  socket = connectGame({
+    party: "hues-and-clues",
+    room,
+    params: { host: isHostUrl ? "1" : "", name: playerName, pid },
+    onMessage: handleMessage,
   });
+}
+
+function isReplay(stage) {
+  if (stage === shownStage) return true;
+  shownStage = stage;
+  return false;
+}
+
+function handleMessage(data) {
+  switch (data.type) {
+    case "you":
+      myId = data.id;
+      renderPlayers();
+      break;
+    case "players":
+      players = data.players;
+      phase = data.phase;
+      minPlayers = data.minPlayers;
+      maxPlayers = data.maxPlayers;
+      clueGiverId = data.clueGiverId;
+      if (data.settings) settings = data.settings;
+      globalColorMap = colorMapFor(players);
+      renderPlayers();
+      if (phase === "lobby") showView("lobby");
+      break;
+    case "turn-start":
+      if (isReplay(`turn|${data.round}|${data.endsAt}`)) break;
+      startTurn(data);
+      break;
+    case "clue2-start":
+      if (isReplay(`clue2|${data.round}|${data.endsAt}`)) break;
+      startClue2(data);
+      break;
+    case "guess-turn":
+      if (isReplay(`guess|${data.round}|${data.guessRound}|${data.turnIndex}|${data.endsAt}`)) break;
+      startGuessTurn(data);
+      break;
+    case "reveal":
+      if (isReplay(`reveal|${data.round}`)) break;
+      renderReveal(data);
+      break;
+    case "final":
+      shownStage = null;
+      renderFinal(data.standings);
+      break;
+    case "lobby":
+      shownStage = null;
+      phase = "lobby";
+      showView("lobby");
+      break;
+  }
 }
