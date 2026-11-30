@@ -1,7 +1,7 @@
 import { attachDrawingCanvas, renderStrokes } from "./drawing.js";
 import { setupLobby, renderLobbyPlayers } from "/shared/lobby.js";
 import { avatarEl as playAvatarEl } from "/shared/play.js";
-import { connectGame, playerIdFor } from "/shared/connection.js";
+import { connectGame, playerIdFor, serverNow } from "/shared/connection.js";
 
 const params = new URLSearchParams(location.search);
 const room = params.get("room");
@@ -278,7 +278,7 @@ function updateSubmitEnabled() {
 }
 
 function tickCountdown() {
-  const remainingMs = Math.max(0, roundEndsAt - Date.now());
+  const remainingMs = Math.max(0, roundEndsAt - serverNow());
   const remainingS = Math.ceil(remainingMs / 1000);
   countdownNum.textContent = String(remainingS);
   const pct = roundDurationMs ? Math.max(0, Math.min(100, (remainingMs / roundDurationMs) * 100)) : 100;
@@ -287,6 +287,7 @@ function tickCountdown() {
   if (remainingMs <= 0) {
     stopCountdown();
     submitCurrentEntry(true);
+    socket?.timeUp(roundEndsAt);
   }
 }
 
@@ -521,7 +522,7 @@ copyCodeBtn.addEventListener("click", async () => {
 // Browsers throttle (or fully pause) setInterval in a backgrounded tab —
 // common on mobile when the screen locks or another app comes to the
 // front — so the 250ms countdown tick can stall out well past the real
-// deadline. roundEndsAt/Date.now() in tickCountdown is already
+// deadline. roundEndsAt/serverNow() in tickCountdown is already
 // absolute-time-based (not accumulation-based), so the moment this tab is
 // looked at again, re-running it immediately catches up and fires the
 // timeout auto-submit right away instead of waiting on a throttled timer

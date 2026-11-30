@@ -1,6 +1,6 @@
 import { setupLobby, renderLobbyPlayers } from "/shared/lobby.js";
 import { avatarEl as playAvatarEl, rankEl, renderPodium } from "/shared/play.js";
-import { connectGame, playerIdFor } from "/shared/connection.js";
+import { connectGame, playerIdFor, serverNow } from "/shared/connection.js";
 
 const params = new URLSearchParams(location.search);
 const room = params.get("room");
@@ -311,7 +311,7 @@ function stopCountdown() {
 }
 
 function tickCountdown() {
-  const remainingMs = Math.max(0, roundEndsAt - Date.now());
+  const remainingMs = Math.max(0, roundEndsAt - serverNow());
   const remainingS = Math.ceil(remainingMs / 1000);
   const urgent = remainingMs > 0 && remainingS <= 5;
   guessCountdownNum.textContent = String(remainingS);
@@ -330,7 +330,10 @@ function tickCountdown() {
     guessCountdownRing.classList.remove("urgent");
   }
 
-  if (remainingMs <= 0) stopCountdown();
+  if (remainingMs <= 0) {
+    stopCountdown();
+    socket?.timeUp(roundEndsAt);
+  }
 }
 
 // <img src="object.svg"> can't have its `currentColor` styled by CSS on

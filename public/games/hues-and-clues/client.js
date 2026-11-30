@@ -1,7 +1,7 @@
 import { buildGrid, initPanZoom, cellColor, COL_LETTERS } from "./grid.js";
 import { setupLobby, renderLobbyPlayers } from "/shared/lobby.js";
 import { avatarEl as playAvatarEl, renderPodium } from "/shared/play.js";
-import { connectGame, playerIdFor } from "/shared/connection.js";
+import { connectGame, playerIdFor, serverNow } from "/shared/connection.js";
 
 const params = new URLSearchParams(location.search);
 const room = params.get("room");
@@ -370,13 +370,16 @@ function stopCountdown() {
 }
 
 function tickCountdown(ringEl, numEl) {
-  const remainingMs = Math.max(0, roundEndsAt - Date.now());
+  const remainingMs = Math.max(0, roundEndsAt - serverNow());
   const remainingS = Math.ceil(remainingMs / 1000);
   numEl.textContent = String(remainingS);
   const pct = roundDurationMs ? Math.max(0, Math.min(100, (remainingMs / roundDurationMs) * 100)) : 100;
   ringEl.style.setProperty("--pct", String(pct));
   ringEl.style.setProperty("--ring-color", remainingS <= 5 ? "#c0392b" : "#1f6feb");
-  if (remainingMs <= 0) stopCountdown();
+  if (remainingMs <= 0) {
+    stopCountdown();
+    socket?.timeUp(roundEndsAt);
+  }
 }
 
 function startCountdown(ringEl, numEl) {

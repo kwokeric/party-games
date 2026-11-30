@@ -113,6 +113,8 @@ export default class Telestrations extends GameServer<Player> {
   playerOrder: string[] = [];
   chains: Chain[] = [];
   round = 0; // 1..N-1 while playing
+  // The round resolveRound has already started wrapping up, if any.
+  resolvedRound = 0;
   roundEndsAt = 0;
   submittedIds = new Set<string>();
   // Latest in-progress strokes per player for the current draw round, kept
@@ -262,6 +264,7 @@ export default class Telestrations extends GameServer<Player> {
 
   async beginRound(round: number) {
     this.round = round;
+    this.resolvedRound = 0;
     this.phase = "playing";
     this.submittedIds = new Set();
     this.drafts = new Map();
@@ -373,6 +376,10 @@ export default class Telestrations extends GameServer<Player> {
   }
 
   async resolveRound() {
+    // The last submission and the timeout can both land here; advancing
+    // twice would skip a round, so only the first call per round proceeds.
+    if (this.phase !== "playing" || this.resolvedRound === this.round) return;
+    this.resolvedRound = this.round;
     await this.ctx.storage.deleteAlarm();
 
     // Anyone who never explicitly submitted (AFK, disconnected, backgrounded

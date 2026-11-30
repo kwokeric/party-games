@@ -20,6 +20,22 @@ const BANNER_DELAY_MS = 1200;
 // After this many failed attempts in a row, the banner offers a manual retry.
 const ATTEMPTS_BEFORE_RETRY_BUTTON = 4;
 const MAX_QUEUED = 50;
+// After a countdown hits zero, nudge the server at these delays (ms). The
+// server ignores a nudge before its deadline and handles each deadline
+// once, so the repeats only matter if the first one arrived a hair early.
+const TIME_UP_NUDGES_MS = [0, 1500, 4000];
+
+// Server clock minus this device's clock. Phone clocks can be off by
+// seconds, and every round deadline comes from the server.
+let clockOffsetMs = 0;
+
+/**
+ * The current time on the server's clock. Use this instead of Date.now()
+ * whenever comparing against a deadline (`endsAt`) the server sent.
+ */
+export function serverNow() {
+  return Date.now() + clockOffsetMs;
+}
 
 function randomId() {
   // crypto.randomUUID only exists on newer browsers (iOS 15.4+) and only on
@@ -131,6 +147,13 @@ export function connectGame({ party, room, params = {}, onMessage, onStatus }) {
       } catch {
         return;
       }
+      // The first message on every connection. Network delay makes this
+      // run a little behind the server, which only means a countdown hits
+      // zero a moment after the real deadline, never before it.
+      if (data.type === "clock") {
+        if (typeof data.now === "number") clockOffsetMs = data.now - Date.now();
+        return;
+      }
       onMessage(data);
     });
 
@@ -218,7 +241,23 @@ export function connectGame({ party, room, params = {}, onMessage, onStatus }) {
 
   open();
 
+  let timeUpDeadline = 0;
+  let timeUpTimers = [];
+
   return {
+    /**
+     * Call when a countdown to the server deadline `endsAt` reaches zero
+     * (calling it again for the same deadline is a no-op). The server's own
+     * alarm normally ends the round, but alarms can run late; this makes
+     * sure the game moves on as soon as the deadline has really passed.
+     */
+    timeUp(endsAt) {
+      if (!endsAt || endsAt === timeUpDeadline) return;
+      timeUpDeadline = endsAt;
+      for (const t of timeUpTimers) clearTimeout(t);
+      timeUpTimers = TIME_UP_NUDGES_MS.map((delay) => setTimeout(() => this.send("time-up"), delay));
+    },
+
     send(data) {
       if (ws && ws.readyState === WebSocket.OPEN) {
         try {

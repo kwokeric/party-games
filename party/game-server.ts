@@ -18,8 +18,25 @@ import { Server, type Connection } from "partyserver";
 //
 // 3. It answers the client's "ping" heartbeat (see /shared/connection.js),
 //    which is how a phone that just woke up notices its socket silently died.
+//    The heartbeat also works the other way: a connection that has sent
+//    nothing for STALE_CONNECTION_MS (a phone that died or slept without
+//    closing its socket) is treated as closed, so "wait for everyone" checks
+//    stop waiting on someone who isn't there.
+//
+// 4. Timers don't depend on the alarm alone. Every connect starts with the
+//    server's clock, so countdowns on phones whose clocks are off still hit
+//    zero when the server's deadline does. When a countdown hits zero, the
+//    client sends "time-up"; if the server's `roundEndsAt` deadline really
+//    has passed, the game's onAlarm runs right away instead of waiting on a
+//    late alarm. Each deadline is handled once, whichever arrives first.
 
 const LOBBY_GRACE_MS = 20_000;
+// Clients ping every 15s while their page is running.
+const STALE_CONNECTION_MS = 45_000;
+const STALE_SWEEP_MS = 10_000;
+// A "time-up" may arrive slightly before the deadline when the client's
+// clock estimate is a little off.
+const TIME_UP_TOLERANCE_MS = 500;
 const SAVE_DELAY_MS = 100;
 // Stored values have a size cap, and Telestrations drawings can get large,
 // so the serialized state is split across numbered keys.
@@ -54,6 +71,11 @@ export abstract class GameServer<P extends SeatLike = SeatLike> extends Server {
 
   #saveTimer: ReturnType<typeof setTimeout> | null = null;
   #lobbyTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  // Last time each live connection sent anything, by connection id.
+  #lastSeen = new Map<string, number>();
+  #sweepTimer: ReturnType<typeof setInterval> | null = null;
+  // The roundEndsAt deadline whose timeout has already run.
+  #handledDeadline = 0;
 
   constructor(ctx: DurableObjectState, env: any) {
     super(ctx, env);
@@ -62,18 +84,85 @@ export abstract class GameServer<P extends SeatLike = SeatLike> extends Server {
     // properties set here take precedence over the subclass's prototype
     // methods, which is what partyserver calls through `this`.)
     const self = this as any;
-    for (const name of ["onConnect", "onClose", "onAlarm"] as const) {
-      const original = self[name].bind(this);
-      self[name] = (...args: unknown[]) => this.#thenSave(original(...args));
-    }
+
+    const originalOnConnect = self.onConnect.bind(this);
+    self.onConnect = (connection: Connection, ...rest: unknown[]) => {
+      connection.send(JSON.stringify({ type: "clock", now: Date.now() }));
+      this.#lastSeen.set(connection.id, Date.now());
+      this.#startSweep();
+      return this.#thenSave(originalOnConnect(connection, ...rest));
+    };
+
+    const originalOnClose = self.onClose.bind(this);
+    self.onClose = (connection: Connection, ...rest: unknown[]) => {
+      this.#lastSeen.delete(connection.id);
+      if (this.#lastSeen.size === 0) this.#stopSweep();
+      return this.#thenSave(originalOnClose(connection, ...rest));
+    };
+
+    const originalOnAlarm = self.onAlarm.bind(this);
+    self.onAlarm = () => this.#thenSave(this.#runTimeout(originalOnAlarm, false));
+
     const originalOnMessage = self.onMessage.bind(this);
     self.onMessage = (connection: Connection, message: unknown) => {
+      this.#lastSeen.set(connection.id, Date.now());
       if (message === "ping") {
         connection.send("pong");
         return;
       }
+      if (message === "time-up") {
+        return this.#thenSave(this.#runTimeout(originalOnAlarm, true));
+      }
       return this.#thenSave(originalOnMessage(connection, message));
     };
+  }
+
+  // Runs the game's timeout handler (its onAlarm) at most once per
+  // deadline, whether the alarm or a client's "time-up" gets there first.
+  // A game with no deadline set (roundEndsAt 0, or no timer at all) uses
+  // alarms for other things, so a real alarm passes straight through.
+  async #runTimeout(onAlarm: () => unknown, fromClient: boolean) {
+    const deadline: number = (this as any).roundEndsAt ?? 0;
+    if (!deadline) {
+      if (!fromClient) await onAlarm();
+      return;
+    }
+    if (Date.now() < deadline - TIME_UP_TOLERANCE_MS) return;
+    if (this.#handledDeadline === deadline) return;
+    this.#handledDeadline = deadline;
+    if (fromClient) {
+      // The alarm for this deadline is now redundant.
+      await this.ctx.storage.deleteAlarm();
+    }
+    await onAlarm();
+  }
+
+  // A phone that dies or sleeps often never closes its socket, so its
+  // close event can take minutes to arrive. Treat a connection that has
+  // gone quiet past STALE_CONNECTION_MS as closed: run onClose for it now
+  // (a late real close is then ignored, since the games look connections
+  // up by id and it'll be gone) and drop the socket.
+  #startSweep() {
+    if (this.#sweepTimer) return;
+    this.#sweepTimer = setInterval(() => {
+      const cutoff = Date.now() - STALE_CONNECTION_MS;
+      for (const [id, seen] of this.#lastSeen) {
+        if (seen > cutoff) continue;
+        const connection = this.getConnection(id);
+        this.#lastSeen.delete(id);
+        if (!connection) continue;
+        try {
+          connection.close(4000, "stale");
+        } catch {}
+        (this as any).onClose(connection, 4000, "stale", false);
+      }
+      if (this.#lastSeen.size === 0) this.#stopSweep();
+    }, STALE_SWEEP_MS);
+  }
+
+  #stopSweep() {
+    clearInterval(this.#sweepTimer ?? undefined);
+    this.#sweepTimer = null;
   }
 
   #thenSave(result: unknown) {

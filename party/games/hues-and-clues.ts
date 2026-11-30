@@ -36,6 +36,9 @@ const CLUE2_DURATION_MS = 45_000; // time to give the second clue
 const MIN_GUESS_DURATION_MS = 15_000;
 const MAX_GUESS_DURATION_MS = 60_000;
 const DEFAULT_GUESS_DURATION_MS: number | null = null;
+// With no guess limit, how long a disconnected guesser has to come back
+// before their turn is skipped.
+const ABSENT_GUESSER_GRACE_MS = 30_000;
 
 const MAX_CLUE_LENGTH = 24;
 
@@ -208,6 +211,9 @@ export default class HuesAndClues extends GameServer<Player> {
     }
     this.connIndex.set(connection.id, pid);
 
+    // Back in time for their own (untimed) guess turn: cancel the skip.
+    this.armAbsentGuesserAlarm();
+
     connection.send(JSON.stringify({ type: "you", id: pid }));
     // Players first, so the replayed state below can rely on the roster
     // (names, colors) already being there.
@@ -238,15 +244,16 @@ export default class HuesAndClues extends GameServer<Player> {
     // isHost is deliberately left untouched: a matching reconnect (same
     // pid) should come back as host if they left as host — hasHost()
     // below is what lets a DIFFERENT player claim the role if the
-    // original host never returns. A disconnect mid-guess needs no
-    // special handling beyond this — if it's currently their turn, the
-    // per-turn alarm skips them like any other stall.
+    // original host never returns. A disconnect mid-guess on their own
+    // turn is skipped by the per-turn alarm (or, with no guess limit, by
+    // armAbsentGuesserAlarm below) like any other stall.
     // In the lobby the seat is only removed if they don't come back soon
     // (see GameServer), so a phone blinking offline keeps its place.
     player.connectionId = null;
     player.connected = false;
     if (this.phase === "lobby") this.removeFromLobbyLater(pid);
     this.broadcastPlayers();
+    this.armAbsentGuesserAlarm();
   }
 
   onMessage(connection: Connection, message: WSMessage) {
@@ -421,18 +428,33 @@ export default class HuesAndClues extends GameServer<Player> {
       }
       return;
     }
-    // No limit (the default) means no alarm at all — the turn simply
+    // No limit (the default) means no visible timer — the turn simply
     // waits for that player to act, same as this codebase's other
-    // "no timer" settings.
+    // "no timer" settings. The one exception is a guesser who isn't
+    // connected: see armAbsentGuesserAlarm.
     if (this.guessDurationMs) {
       this.roundEndsAt = Date.now() + this.guessDurationMs;
       await this.ctx.storage.setAlarm(this.roundEndsAt);
     } else {
       this.roundEndsAt = 0;
-      await this.ctx.storage.deleteAlarm();
+      await this.armAbsentGuesserAlarm();
     }
     this.broadcastGuessTurn();
     this.broadcastPlayers();
+  }
+
+  // With no guess limit, a guesser whose phone died would stall the game
+  // forever. While it's their turn and they're disconnected, a hidden
+  // ABSENT_GUESSER_GRACE_MS alarm skips them unless they come back first.
+  // Re-run whenever the current guesser connects or disconnects.
+  async armAbsentGuesserAlarm() {
+    if (this.phase !== "guessing" || this.guessDurationMs) return;
+    const guesser = this.players.get(this.guessOrder[this.guessTurnIndex] ?? "");
+    if (guesser && !guesser.connected) {
+      await this.ctx.storage.setAlarm(Date.now() + ABSENT_GUESSER_GRACE_MS);
+    } else {
+      await this.ctx.storage.deleteAlarm();
+    }
   }
 
   async beginClue2() {
@@ -541,11 +563,19 @@ export default class HuesAndClues extends GameServer<Player> {
   // other alarm in this game, just scoped to one player's turn instead of
   // the whole round.
   async forceSkipGuesser() {
+    // The no-limit absent-guesser alarm only skips someone still gone.
+    if (!this.guessDurationMs) {
+      const guesser = this.players.get(this.guessOrder[this.guessTurnIndex] ?? "");
+      if (guesser?.connected) return;
+    }
     this.guessTurnIndex += 1;
     await this.startGuesserTurn();
   }
 
   async resolveReveal() {
+    // The last guess and a timeout can both land here; score the round once.
+    if (this.phase !== "guessing") return;
+    this.phase = "reveal";
     await this.ctx.storage.deleteAlarm();
     const target = this.targetCell;
     const clueGiverId = this.clueGiverId();
