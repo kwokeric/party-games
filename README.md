@@ -56,9 +56,14 @@ The games run on Cloudflare Workers with Durable Objects (via
 
 ```sh
 npm install
-npm run dev     # local server at http://localhost:8787
-npm run deploy  # deploy to Cloudflare
+npm run dev      # local server at http://localhost:8787
+npm run preview  # production build, served locally
+npm run deploy   # build and deploy to Cloudflare
 ```
 
-To try it from phones on the same Wi-Fi, run `npm run dev -- --ip 0.0.0.0`
-and open `http://<your-computer's-local-ip>:8787` on each phone.
+To try it from phones on the same Wi-Fi, run `npm run dev -- --host` and
+open the Network address it prints on each phone.
+
+The pages are built with Vite. Plain HTML/JS pages live in `public/` and are
+copied as-is; React pages live in `src/` (`src/games/foo/index.html` is
+served at `/games/foo/`). See `vite.config.ts`.

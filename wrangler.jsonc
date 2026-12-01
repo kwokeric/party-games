@@ -3,8 +3,12 @@
   "name": "party-games",
   "main": "party/index.ts",
   "compatibility_date": "2026-09-08",
+  // Static pages are built by Vite (see vite.config.ts): public/ is copied
+  // as-is and React pages in src/ are bundled into dist/client. Use
+  // `npm run dev` / `npm run deploy` rather than wrangler directly; the
+  // deploy script points wrangler at the config the build writes.
   "assets": {
-    "directory": "./public"
+    "directory": "./dist/client"
   },
   "durable_objects": {
     "bindings": [
