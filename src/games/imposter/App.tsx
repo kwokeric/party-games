@@ -1,0 +1,99 @@
+import { useRef, useState } from "react";
+import { useGameConnection } from "../../shared/useGameConnection";
+import { MAX_PLAYERS, MIN_PLAYERS } from "./rules";
+import { LobbyView } from "./LobbyView";
+import { RevealView } from "./RevealView";
+import { VotingView } from "./VotingView";
+import { ResultsView } from "./ResultsView";
+import { makeTable } from "./table";
+import type { Deal, Results, RoomState, ServerMessage, Settings } from "./types";
+
+const INITIAL: RoomState = {
+  phase: "lobby",
+  minPlayers: MIN_PLAYERS,
+  maxPlayers: MAX_PLAYERS,
+  settings: { imposterCount: 1, imposterHint: true, showCategory: true, categories: [] },
+  categories: [],
+  roster: [],
+  myVote: null,
+  players: [],
+};
+
+export function App() {
+  const [myId, setMyId] = useState<string | null>(null);
+  const [state, setState] = useState<RoomState>(INITIAL);
+  // This round's private deal, straight from the server. Only ever about
+  // this player.
+  const [deal, setDeal] = useState<Deal | null>(null);
+  const [results, setResults] = useState<Results | null>(null);
+  // Bumped on every new deal. The round's screens are keyed on it, so their
+  // local state (card flipped, vote picked...) starts fresh each round.
+  const [dealNumber, setDealNumber] = useState(0);
+  // The deal currently on screen. Every reconnect replays the deal; a
+  // replay of the one already showing is skipped so a flipped card or a
+  // picked vote isn't wiped.
+  const shownDeal = useRef<string | null>(null);
+
+  const connection = useGameConnection<ServerMessage>("imposter", (message) => {
+    switch (message.type) {
+      case "you":
+        setMyId(message.id);
+        break;
+      case "players": {
+        const { type: _, ...room } = message;
+        setState(room);
+        if (room.phase === "lobby") {
+          shownDeal.current = null;
+          setDeal(null);
+          setResults(null);
+        }
+        break;
+      }
+      case "word": {
+        const { type: _, ...next } = message;
+        const key = JSON.stringify(next);
+        if (key === shownDeal.current) break;
+        shownDeal.current = key;
+        setDeal(next);
+        setResults(null);
+        setDealNumber((n) => n + 1);
+        break;
+      }
+      case "results": {
+        const { type: _, ...next } = message;
+        setResults(next);
+        break;
+      }
+    }
+  });
+
+  const send = connection.send;
+  const table = makeTable(state, myId);
+
+  // The host's settings change on screen right away rather than waiting
+  // for the server to echo them back.
+  function changeSettings(patch: Partial<Settings>) {
+    setState((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
+    send({ type: "settings", settings: patch });
+  }
+
+  // Someone who joined mid-round sits in the lobby until the next deal.
+  // (After a reconnect the round's screen can show for a moment before the
+  // deal is replayed, so those screens cope with `deal` being null.)
+  const inRound = myId !== null && state.roster.includes(myId);
+  let view: "lobby" | "reveal" | "voting" | "results" = state.phase;
+  if (state.phase === "lobby" || !inRound) view = "lobby";
+  else if (state.phase === "results" && !results) view = "voting";
+
+  const room = connection.room;
+  switch (view) {
+    case "lobby":
+      return <LobbyView room={room} state={state} table={table} send={send} changeSettings={changeSettings} />;
+    case "reveal":
+      return <RevealView key={dealNumber} room={room} deal={deal} table={table} send={send} />;
+    case "voting":
+      return <VotingView key={dealNumber} room={room} deal={deal} myVote={state.myVote} table={table} send={send} />;
+    case "results":
+      return <ResultsView key={dealNumber} room={room} state={state} results={results!} table={table} send={send} />;
+  }
+}

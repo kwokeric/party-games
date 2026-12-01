@@ -1,6 +1,7 @@
 import { type Connection, type ConnectionContext, type WSMessage } from "partyserver";
 import { GameServer } from "../game-server";
-import words from "../../public/games/imposter/words.json";
+import words from "../../src/games/imposter/words.json";
+import { MAX_PLAYERS, MIN_PLAYERS, maxImposters } from "../../src/games/imposter/rules";
 
 // Everyone but the imposter(s) privately gets the same secret word; the
 // imposter gets only a loosely related hint (if the host allows it). The
@@ -12,9 +13,6 @@ import words from "../../public/games/imposter/words.json";
 
 type Phase = "lobby" | "reveal" | "voting" | "results";
 
-const MIN_PLAYERS = 3;
-const MAX_PLAYERS = 12;
-
 type WordEntry = { word: string; hint: string };
 type Category = { id: string; name: string; words: WordEntry[] };
 
@@ -22,12 +20,6 @@ const CATEGORIES = words.categories as Category[];
 const CATEGORY_IDS = CATEGORIES.map((c) => c.id);
 // What the lobby's category chips need — names only, never the words.
 const CATEGORY_LIST = CATEGORIES.map(({ id, name }) => ({ id, name }));
-
-// Roughly one imposter per 3-4 players: 1 for 3-6, 2 for 7-9, 3 for 10-12.
-// Must match maxImposters() in the client.
-function maxImposters(playerCount: number): number {
-  return Math.max(1, Math.floor((playerCount - 1) / 3));
-}
 
 type Settings = {
   imposterCount: number;

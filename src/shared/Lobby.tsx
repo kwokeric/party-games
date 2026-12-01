@@ -97,7 +97,7 @@ export function Lobby(props: LobbyProps) {
           <div className="lobby-code">
             <span className="lobby-code-label">Room code</span>
             <div className="lobby-code-row">
-              <span className="lobby-code-box">{room ?? "-"}</span>
+              <span className="lobby-code-box">{room ?? "(none)"}</span>
               <CopyCodeButton room={room} />
             </div>
           </div>
