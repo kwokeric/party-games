@@ -1,5 +1,6 @@
 import { type Connection, type ConnectionContext, type WSMessage } from "partyserver";
 import { GameServer } from "../game-server";
+import { MAX_PLAYERS, MIN_PLAYERS } from "../../src/games/secret-hitler/rules";
 
 // Phase 1: role assignment and the private reveal only — everything after
 // that (nominations, voting, the legislative session) still happens
@@ -11,8 +12,6 @@ import { GameServer } from "../game-server";
 type Role = "liberal" | "fascist" | "hitler";
 type Phase = "lobby" | "reveal" | "table";
 
-const MIN_PLAYERS = 5;
-const MAX_PLAYERS = 10;
 
 // Fascist count here excludes Hitler. hitlerKnowsTeam mirrors the real
 // game's rule: in a 5-6 player game there's only one other fascist to hide,
