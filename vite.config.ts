@@ -50,7 +50,13 @@ export default defineConfig({
   build: {
     outDir: resolve(import.meta.dirname, "dist"),
     emptyOutDir: true,
-    rollupOptions: { input: hasPages ? pages : { empty: EMPTY_ENTRY } },
+  },
+  environments: {
+    // Only the browser build gets the pages; the Worker build has its own
+    // entry (party/index.ts, from wrangler.jsonc).
+    client: {
+      build: { rollupOptions: { input: hasPages ? pages : { empty: EMPTY_ENTRY } } },
+    },
   },
   plugins: [
     react(),

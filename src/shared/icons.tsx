@@ -1,0 +1,37 @@
+// Small icons used across the lobby and in-game screens.
+
+export function BackIcon({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M19 12H5M11 18l-6-6 6-6" />
+    </svg>
+  );
+}
+
+export function CheckIcon({ size = 12, strokeWidth = 3.5 }: { size?: number; strokeWidth?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <polyline points="20 6 9 17 4 12" />
+    </svg>
+  );
+}
+
+export function CopyIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="9" y="9" width="13" height="13" rx="2" />
+      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+    </svg>
+  );
+}
+
+export function LogoIcon() {
+  return (
+    <svg width="30" height="30" viewBox="0 0 34 34" aria-hidden="true">
+      <rect x="3" y="3" width="28" height="28" rx="9" transform="rotate(-8 17 17)" />
+      <circle cx="12.5" cy="15" r="2.4" fill="#ffffff" />
+      <circle cx="21.5" cy="15" r="2.4" fill="#ffffff" />
+      <path d="M12 21c2.8 2.2 7.2 2.2 10 0" stroke="#ffffff" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+    </svg>
+  );
+}

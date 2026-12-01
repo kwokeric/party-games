@@ -80,11 +80,15 @@ export function playerIdFor(room) {
  *   onMessage: (data: any) => void,
  *   onStatus?: (status: "connecting" | "connected" | "reconnecting") => void,
  * }} options
- * @returns {{ send: (data: string) => void }} Messages sent while
- *   disconnected are queued and delivered as soon as the socket reopens, so
- *   a tap during a brief drop isn't silently lost while the screen has
- *   already moved on. The server checks every message against the current
- *   phase, so one that's gone stale by then is simply ignored.
+ * @returns {{
+ *   send: (data: string) => void,
+ *   timeUp: (endsAt: number) => void,
+ *   close: () => void,
+ * }} Messages sent while disconnected are queued and delivered as soon as
+ *   the socket reopens, so a tap during a brief drop isn't silently lost
+ *   while the screen has already moved on. The server checks every message
+ *   against the current phase, so one that's gone stale by then is simply
+ *   ignored.
  */
 export function connectGame({ party, room, params = {}, onMessage, onStatus }) {
   const protocol = location.protocol === "https:" ? "wss:" : "ws:";
@@ -98,6 +102,7 @@ export function connectGame({ party, room, params = {}, onMessage, onStatus }) {
   let heartbeatTimer = null;
   let pongTimer = null;
   let outbox = [];
+  let closed = false;
 
   const banner = createBanner(() => reconnectNow());
 
@@ -111,6 +116,7 @@ export function connectGame({ party, room, params = {}, onMessage, onStatus }) {
   }
 
   function open() {
+    if (closed) return;
     clearTimeout(reconnectTimer);
     reconnectTimer = null;
     setStatus(everConnected ? "reconnecting" : "connecting");
@@ -232,12 +238,13 @@ export function connectGame({ party, room, params = {}, onMessage, onStatus }) {
       open();
     }
   }
+  function onPageShow(event) {
+    if (event.persisted) wake();
+  }
   document.addEventListener("visibilitychange", wake);
   window.addEventListener("online", wake);
   window.addEventListener("focus", wake);
-  window.addEventListener("pageshow", (event) => {
-    if (event.persisted) wake();
-  });
+  window.addEventListener("pageshow", onPageShow);
 
   open();
 
@@ -269,6 +276,32 @@ export function connectGame({ party, room, params = {}, onMessage, onStatus }) {
       // A long outage shouldn't pile up an unbounded backlog (Telestrations
       // sends a draft after every stroke); the newest messages matter most.
       if (outbox.length > MAX_QUEUED) outbox = outbox.slice(-MAX_QUEUED);
+    },
+
+    /**
+     * Closes the connection for good: no more reconnects, timers or banner.
+     * The vanilla pages never need this (the connection lives as long as
+     * the page); React components call it when they unmount.
+     */
+    close() {
+      if (closed) return;
+      closed = true;
+      clearTimeout(reconnectTimer);
+      for (const t of timeUpTimers) clearTimeout(t);
+      stopHeartbeat();
+      document.removeEventListener("visibilitychange", wake);
+      window.removeEventListener("online", wake);
+      window.removeEventListener("focus", wake);
+      window.removeEventListener("pageshow", onPageShow);
+      const old = ws;
+      ws = null;
+      outbox = [];
+      if (old) {
+        try {
+          old.close();
+        } catch {}
+      }
+      banner.remove();
     },
   };
 }
@@ -315,6 +348,11 @@ function createBanner(onRetry) {
       clearTimeout(showTimer);
       showTimer = null;
       if (el) el.hidden = true;
+    },
+    remove() {
+      this.hide();
+      el?.remove();
+      el = null;
     },
   };
 }
