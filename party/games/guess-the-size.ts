@@ -4,7 +4,15 @@ import {
   type WSMessage,
 } from "partyserver";
 import { GameServer } from "../game-server";
-import objects from "../../public/games/guess-the-size/objects.json";
+import objects from "../../src/games/guess-the-size/objects.json";
+import {
+  DEFAULT_MAX_ROUNDS,
+  DEFAULT_ROUND_DURATION_MS,
+  MAX_ROUND_DURATION_MS,
+  MAX_ROUNDS_LIMIT,
+  MIN_ROUND_DURATION_MS,
+  MIN_ROUNDS,
+} from "../../src/games/guess-the-size/rules";
 
 // Max/min allowed size ratio between the two objects in a round. Keeping a
 // floor as well as the requested 5x ceiling avoids pairing two objects so
@@ -15,16 +23,6 @@ const MIN_RATIO = 1.3;
 // A game is a fixed-length tournament: whoever has the highest average
 // score across all rounds wins. Both the round count and the optional
 // per-round timer are host-configurable from the lobby (see updateSettings).
-const DEFAULT_MAX_ROUNDS = 5;
-const MIN_ROUNDS = 3;
-const MAX_ROUNDS_LIMIT = 20;
-
-// No timer by default — guessing has always been untimed, and dragging to
-// resize takes real thought, so a clock only kicks in if the host turns it
-// on. `null` means "no timer, wait for everyone to submit."
-const DEFAULT_ROUND_DURATION_MS: number | null = null;
-const MIN_ROUND_DURATION_MS = 10_000;
-const MAX_ROUND_DURATION_MS = 120_000;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, Math.round(value)));
