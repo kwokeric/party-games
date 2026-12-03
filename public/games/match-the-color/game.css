@@ -16,11 +16,8 @@
 
 /* The chameleon is shared by the playing stage (one, walking, then facing
    forward once time runs out) and the results lineup (one per player,
-   standing still, facing forward). Its three body-part shades come from a
-   single target color via --c-light/--c-medium/--c-dark (see chameleonShades
-   in client.js) — the medium shade is the one players are actually matching;
-   light/dark are close enough in brightness to stay readable as "the same
-   color" rather than reading as a light/dark gradient. */
+   standing still, facing forward). It's one flat color, --c-body (see
+   chameleonColor in client.js), so there's a single color to match. */
 .chameleon-svg {
   display: block;
 }

@@ -109,9 +109,8 @@
   height: 170px;
   border-radius: 8px;
   overflow: hidden;
-  /* Matches chameleonShades(340, 55, 78)'s medium shade exactly (see
-     client.js) — the chameleon is set to the same color, so it actually
-     blends in the way the real game rewards. */
+  /* hsb(340, 55, 78). The preview chameleon (see client.js) is a near miss
+     in the same pink family, so he nearly blends in but stays visible. */
   background: rgb(199, 90, 126);
   box-sizing: border-box;
 }
