@@ -40,7 +40,7 @@ in from their own phones — no app to download, no accounts to make.
       A hidden-role game of political betrayal. Your phone privately shows your role; the rest happens out loud.
     </td>
     <td align="center" width="33%">
-      <img src="screenshots/imposter.png" alt="Imposter: a revealed word card reading Tesla" width="220" /><br />
+      <img src="screenshots/imposter.png" alt="Imposter: a revealed word card reading Bacon" width="220" /><br />
       <b>Imposter</b> · 3-12 players<br />
       Everyone gets the same secret word except the imposter. Give one-word clues in person, then vote on who's faking it.
     </td>
