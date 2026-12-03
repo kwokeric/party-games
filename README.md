@@ -1,8 +1,11 @@
 ## 🎈 party-games
 
-A little collection of party games to play with friends. One person opens
-the lobby on their phone, shares a short room code, and everyone else joins
-in from their own phones — no app to download, no accounts to make.
+**[Play it live →](https://party-games.ericc-kwok.workers.dev/)**
+
+Real-time multiplayer party games that run in the browser. One person
+hosts a room on their phone, shares a four-letter code, and everyone else
+joins from their own phones. There's no app to download and no account to
+make.
 
 <p>
   <img src="screenshots/homepage.png" alt="Home screen with the join form and list of games" width="220" />
@@ -47,23 +50,28 @@ in from their own phones — no app to download, no accounts to make.
   </tr>
 </table>
 
-More games get added over time.
+### Key features
 
-### Running it locally
+- **Real-time multiplayer.** Every room is its own Cloudflare Durable Object,
+  holding the game state and a WebSocket to each phone. The server runs the
+  rules and decides every outcome; the phones only show it.
+- **Private information stays private.** Hidden roles, secret words and
+  other players' drawings go only to the phone that should see them, never
+  to the whole room.
+- **Built for flaky phone connections.** A refreshed or dropped phone
+  reconnects as the same player and picks up where it left off. Rooms save
+  their state, so a game survives every phone being locked at once. A
+  heartbeat spots connections that died silently, and a player who blinks
+  offline in the lobby keeps their seat.
+- **Timers everyone agrees on.** Countdowns run on the server's clock, so a
+  phone with the wrong time still hits zero with everyone else, and a round
+  never hangs if the server's alarm runs late.
+- **Phone-first design.** Touch drag-to-resize, color sliders, a zoomable
+  color grid and a drawing canvas, all built for one-handed play on a phone.
+- **A shared game framework.** All six games share one lobby, connection
+  layer and server base, so a new game only needs its own rules and screens.
 
-The games run on Cloudflare Workers with Durable Objects (via
-[PartyServer](https://www.npmjs.com/package/partyserver)).
+### Built with
 
-```sh
-npm install
-npm run dev      # local server at http://localhost:8787
-npm run preview  # production build, served locally
-npm run deploy   # build and deploy to Cloudflare
-```
-
-To try it from phones on the same Wi-Fi, run `npm run dev -- --host` and
-open the Network address it prints on each phone.
-
-The pages are built with Vite. Plain HTML/JS pages live in `public/` and are
-copied as-is; React pages live in `src/` (`src/games/foo/index.html` is
-served at `/games/foo/`). See `vite.config.ts`.
+TypeScript · React · Vite · Cloudflare Workers · Durable Objects ·
+[PartyServer](https://www.npmjs.com/package/partyserver)
