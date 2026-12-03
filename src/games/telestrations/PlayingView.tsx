@@ -139,6 +139,11 @@ export function PlayingView({ connection, round, players }: Props) {
             maxLength={140}
             placeholder="Your guess…"
             aria-label="Your guess"
+            // No browser history, autocorrect or spell-check suggestions:
+            // a guess should be the player's own words.
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
             value={guess}
             disabled={submitted}
             onChange={(e) => setGuess(e.target.value)}
