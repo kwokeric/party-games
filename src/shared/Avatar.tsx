@@ -3,6 +3,11 @@ import { playerColor, playerTilt } from "../../public/shared/lobby.js";
 
 const LEFT_COLOR = "#9a958c";
 
+/** The avatar color for a player at `index` in the player list (-1: left). */
+export function avatarColor(index: number) {
+  return index >= 0 ? playerColor(index) : LEFT_COLOR;
+}
+
 /**
  * A player's avatar tile for in-game screens (styled by /shared/play.css).
  * `index` is their place in the player list, so the color matches the
@@ -23,7 +28,7 @@ export function Avatar({
   children?: ReactNode;
 }) {
   const style: CSSProperties & Record<"--tilt", string | undefined> = {
-    background: color ?? (index >= 0 ? playerColor(index) : LEFT_COLOR),
+    background: color ?? avatarColor(index),
     "--tilt": index >= 0 ? playerTilt(index) : undefined,
   };
   return (

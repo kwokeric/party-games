@@ -4,31 +4,27 @@ import {
   type WSMessage,
 } from "partyserver";
 import { GameServer } from "../game-server";
-import colors from "../../public/games/match-the-color/colors.json";
+import colors from "../../src/games/match-the-color/colors.json";
+import {
+  DEFAULT_MAX_ROUNDS,
+  DEFAULT_ROUND_DURATION_MS,
+  hsbToRgb,
+  MAX_ROUND_DURATION_MS,
+  MAX_ROUNDS_LIMIT,
+  MIN_ROUND_DURATION_MS,
+  MIN_ROUNDS,
+  START_COLOR,
+  type Hsb,
+} from "../../src/games/match-the-color/rules";
 
 // A game is a fixed-length tournament: whoever has the highest average
 // score across all rounds wins. Mirrors Guess the Size's structure.
-const DEFAULT_MAX_ROUNDS = 5;
-// Timed by default (unlike Guess the Size) since blending into a color
-// against a clock is the whole game here — but the host can still turn the
-// timer off. `null` means "no timer, wait for everyone to lock in."
-const DEFAULT_ROUND_DURATION_MS: number | null = 15_000;
-
-const MIN_ROUNDS = 3;
-const MAX_ROUNDS_LIMIT = 20;
-const MIN_ROUND_DURATION_MS = 5_000;
-const MAX_ROUND_DURATION_MS = 30_000;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, Math.round(value)));
 }
 
-// Every round starts here — a neutral green chameleon, independent of
-// wherever a player left their sliders last round.
-const START_COLOR: Hsb = { h: 125, s: 65, b: 70 };
-
 type NamedColor = (typeof colors)[number];
-type Hsb = { h: number; s: number; b: number };
 
 type Player = {
   id: string;
@@ -47,14 +43,6 @@ type Player = {
 };
 
 type Phase = "lobby" | "playing" | "reveal" | "final";
-
-function hsbToRgb({ h, s, b }: Hsb): [number, number, number] {
-  const sat = s / 100;
-  const bri = b / 100;
-  const k = (n: number) => (n + h / 60) % 6;
-  const f = (n: number) => bri - bri * sat * Math.max(0, Math.min(k(n), 4 - k(n), 1));
-  return [Math.round(f(5) * 255), Math.round(f(3) * 255), Math.round(f(1) * 255)];
-}
 
 // Euclidean distance in RGB space, normalized against the largest possible
 // distance (pure black to pure white) and expressed as a 0-100 match — this

@@ -1,10 +1,9 @@
 import { useLayoutEffect, useRef } from "react";
 import { Avatar } from "../../shared/Avatar";
-import { CtaNote, PlayTopbar, PlayView } from "../../shared/Play";
+import { ConnectionStatus, CtaNote, PlayTopbar, PlayView, RoundTrack } from "../../shared/Play";
 import { ResultRow } from "../../shared/Results";
 import { useSvgText } from "../../shared/useSvgText";
 import { applySize, BASELINE_OFFSET, formatMeters, ObjectVisual } from "./drawing";
-import { ConnectionStatus } from "./GuessingView";
 import type { Player, Reveal, Round } from "./types";
 
 // A reveal marker's tick plus its avatar chip (see reveal.css).
@@ -92,11 +91,7 @@ export function RevealView({ room, connected, round, reveal, players, myId, send
 
       <section className="play-card gts-reveal-card">
         <div className="gts-reveal-top">
-          <div className="round-track">
-            {Array.from({ length: maxRounds }, (_, i) => (
-              <span key={i} className={i < roundNumber ? "done" : undefined} />
-            ))}
-          </div>
+          <RoundTrack roundNumber={roundNumber} maxRounds={maxRounds} />
           <ConnectionStatus connected={connected} />
         </div>
         <div ref={stageRef} className="stage reveal-stage">

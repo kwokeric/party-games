@@ -1,0 +1,12 @@
+/* This page's styles, in cascade order (the same order the page linked
+   them in before). Everything is pulled in through this one file so the
+   build emits a single stylesheet per page in exactly this order (separate
+   imports get split into shared chunks and reordered). */
+@import "../../../public/normalize.css";
+@import "../../../public/styles.css";
+@import "./game.css";
+@import "./lobby.css";
+@import "../../../public/shared/lobby.css";
+@import "../../../public/shared/play.css";
+@import "./playing.css";
+@import "./reveal.css";

@@ -1,8 +1,8 @@
 import { useRef } from "react";
-import { Dropdown, type DropdownOption } from "../../shared/Dropdown";
 import { Lobby } from "../../shared/Lobby";
+import { durationOptions, TournamentSettingsPanel, TournamentSettingsSummary } from "../../shared/TournamentSettings";
 import { useSvgText } from "../../shared/useSvgText";
-import { formatDuration, ObjectVisual, useFixedSize } from "./drawing";
+import { ObjectVisual, useFixedSize } from "./drawing";
 import { DURATION_STEP_MS, MAX_ROUND_DURATION_MS, MAX_ROUNDS_LIMIT, MIN_ROUND_DURATION_MS, MIN_ROUNDS } from "./rules";
 import type { Player, Settings } from "./types";
 
@@ -35,11 +35,15 @@ export function LobbyView({ room, players, myId, settings, send, changeSettings 
       }
       settings={
         amHost ? (
-          <SettingsPanel settings={settings} changeSettings={changeSettings} />
+          <TournamentSettingsPanel
+            settings={settings}
+            changeSettings={changeSettings}
+            minRounds={MIN_ROUNDS}
+            maxRounds={MAX_ROUNDS_LIMIT}
+            durations={DURATION_OPTIONS}
+          />
         ) : (
-          <p id="lobby-settings-summary" className="lobby-settings-summary">
-            {settings.maxRounds} rounds · {formatDuration(settings.roundDurationMs)} per round
-          </p>
+          <TournamentSettingsSummary settings={settings} />
         )
       }
       players={players}
@@ -57,6 +61,9 @@ export function LobbyView({ room, players, myId, settings, send, changeSettings 
 // A static taste of the guessing screen (desktop only, hidden via CSS on
 // mobile): two real objects at their true relative scale.
 const PREVIEW_PX_PER_METER = 28;
+
+// "No limit" comes first since it's this game's default.
+const DURATION_OPTIONS = durationOptions(MIN_ROUND_DURATION_MS, MAX_ROUND_DURATION_MS, DURATION_STEP_MS, "first");
 
 function Preview() {
   const elephantRef = useRef<HTMLSpanElement>(null);
@@ -78,54 +85,5 @@ function Preview() {
         <span className="obj-label">VW Beetle</span>
       </div>
     </>
-  );
-}
-
-// "No limit" comes first since it's this game's default.
-const DURATION_OPTIONS: DropdownOption<number | null>[] = [
-  { value: null, label: "No limit", className: "is-untimed" },
-  "divider",
-];
-for (let ms = MIN_ROUND_DURATION_MS; ms <= MAX_ROUND_DURATION_MS; ms += DURATION_STEP_MS) {
-  DURATION_OPTIONS.push({ value: ms, label: formatDuration(ms) });
-}
-
-function SettingsPanel({ settings, changeSettings }: Pick<Props, "settings" | "changeSettings">) {
-  return (
-    <div id="lobby-settings-panel" className="lobby-panel lobby-settings-panel">
-      <h3>Round settings</h3>
-      <div className="lobby-settings-row">
-        <span className="lobby-settings-label">Rounds</span>
-        <div className="lobby-stepper">
-          <button
-            className="lobby-stepper-btn"
-            type="button"
-            aria-label="Fewer rounds"
-            disabled={settings.maxRounds <= MIN_ROUNDS}
-            onClick={() => changeSettings({ ...settings, maxRounds: Math.max(MIN_ROUNDS, settings.maxRounds - 1) })}
-          >
-            −
-          </button>
-          <span className="lobby-stepper-val">{settings.maxRounds}</span>
-          <button
-            className="lobby-stepper-btn"
-            type="button"
-            aria-label="More rounds"
-            disabled={settings.maxRounds >= MAX_ROUNDS_LIMIT}
-            onClick={() => changeSettings({ ...settings, maxRounds: Math.min(MAX_ROUNDS_LIMIT, settings.maxRounds + 1) })}
-          >
-            +
-          </button>
-        </div>
-      </div>
-      <div className="lobby-settings-row">
-        <span className="lobby-settings-label">Time per round</span>
-        <Dropdown
-          value={settings.roundDurationMs}
-          options={DURATION_OPTIONS}
-          onChange={(roundDurationMs) => changeSettings({ ...settings, roundDurationMs })}
-        />
-      </div>
-    </div>
   );
 }

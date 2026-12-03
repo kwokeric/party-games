@@ -1,7 +1,6 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
 import { Avatar } from "../../shared/Avatar";
-import { CtaNote, PlayTopbar, PlayView } from "../../shared/Play";
-import { useCountdown } from "../../shared/useCountdown";
+import { ConnectionStatus, CountdownRing, CtaNote, PlayTopbar, PlayView } from "../../shared/Play";
 import type { GameConnection } from "../../shared/useGameConnection";
 import { useSvgText } from "../../shared/useSvgText";
 import { applySize, article, formatMeters, ObjectVisual } from "./drawing";
@@ -273,30 +272,5 @@ export function GuessingView({ connection, round, players, guessRef }: Props) {
         </div>
       </section>
     </PlayView>
-  );
-}
-
-export function ConnectionStatus({ connected }: { connected: boolean }) {
-  return (
-    <span className="play-connection">
-      <span className={"guess-dot " + (connected ? "connected" : "disconnected")} />
-      <span>{connected ? "Connected" : "Disconnected"}</span>
-    </span>
-  );
-}
-
-// Turns red and pulses once a second for the last five seconds.
-function CountdownRing({ connection, endsAt, durationMs }: { connection: GameConnection; endsAt: number; durationMs: number }) {
-  const { remainingMs, seconds } = useCountdown(connection, endsAt, durationMs);
-  const urgent = remainingMs > 0 && seconds <= 5;
-  const style = {
-    "--pct": String(Math.round((remainingMs / durationMs) * 100)),
-    "--ring-color": urgent ? "#c0392b" : "#1f6feb",
-  } as CSSProperties;
-  // A new key each urgent second remounts the ring, restarting the pulse.
-  return (
-    <div key={urgent ? `urgent-${seconds}` : "calm"} className={"countdown-ring" + (urgent ? " urgent" : "")} style={style}>
-      <div className="countdown-ring-inner">{seconds}</div>
-    </div>
   );
 }

@@ -18,10 +18,6 @@ export function formatMeters(m: number) {
   return `${m.toFixed(1)} m`;
 }
 
-export function formatDuration(ms: number | null) {
-  return ms === null ? "No limit" : `${ms / 1000}s`;
-}
-
 /** Sizes the SVG inside `container` to `length_m` at `pxPerMeter`. */
 export function applySize(container: HTMLElement | null, axis: Axis, pxPerMeter: number, length_m: number) {
   const svg = container?.querySelector("svg");

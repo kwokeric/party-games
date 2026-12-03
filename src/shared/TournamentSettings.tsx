@@ -1,0 +1,85 @@
+import { Dropdown, type DropdownOption } from "./Dropdown";
+
+// The host's settings for the scored, fixed-length games (Guess the Size,
+// Match the Color): how many rounds, and how long each one lasts. Styled
+// by each game's lobby.css.
+
+export type TournamentSettings = { maxRounds: number; roundDurationMs: number | null };
+
+export function formatDuration(ms: number | null) {
+  return ms === null ? "No limit" : `${ms / 1000}s`;
+}
+
+/**
+ * The time-per-round choices from `min` to `max` in `step`s, plus "No
+ * limit" either first (when it's the game's default) or last.
+ */
+export function durationOptions(min: number, max: number, step: number, untimed: "first" | "last") {
+  const timed: DropdownOption<number | null>[] = [];
+  for (let ms = min; ms <= max; ms += step) timed.push({ value: ms, label: formatDuration(ms) });
+  const noLimit: DropdownOption<number | null> = { value: null, label: "No limit", className: "is-untimed" };
+  return untimed === "first" ? [noLimit, "divider" as const, ...timed] : [...timed, "divider" as const, noLimit];
+}
+
+/** The host's panel: a rounds stepper and a time-per-round dropdown. */
+export function TournamentSettingsPanel({
+  settings,
+  changeSettings,
+  minRounds,
+  maxRounds,
+  durations,
+}: {
+  settings: TournamentSettings;
+  changeSettings: (next: TournamentSettings) => void;
+  minRounds: number;
+  maxRounds: number;
+  durations: DropdownOption<number | null>[];
+}) {
+  const setRounds = (n: number) => changeSettings({ ...settings, maxRounds: Math.min(maxRounds, Math.max(minRounds, n)) });
+  return (
+    <div id="lobby-settings-panel" className="lobby-panel lobby-settings-panel">
+      <h3>Round settings</h3>
+      <div className="lobby-settings-row">
+        <span className="lobby-settings-label">Rounds</span>
+        <div className="lobby-stepper">
+          <button
+            className="lobby-stepper-btn"
+            type="button"
+            aria-label="Fewer rounds"
+            disabled={settings.maxRounds <= minRounds}
+            onClick={() => setRounds(settings.maxRounds - 1)}
+          >
+            −
+          </button>
+          <span className="lobby-stepper-val">{settings.maxRounds}</span>
+          <button
+            className="lobby-stepper-btn"
+            type="button"
+            aria-label="More rounds"
+            disabled={settings.maxRounds >= maxRounds}
+            onClick={() => setRounds(settings.maxRounds + 1)}
+          >
+            +
+          </button>
+        </div>
+      </div>
+      <div className="lobby-settings-row">
+        <span className="lobby-settings-label">Time per round</span>
+        <Dropdown
+          value={settings.roundDurationMs}
+          options={durations}
+          onChange={(roundDurationMs) => changeSettings({ ...settings, roundDurationMs })}
+        />
+      </div>
+    </div>
+  );
+}
+
+/** What everyone but the host sees in place of the panel. */
+export function TournamentSettingsSummary({ settings }: { settings: TournamentSettings }) {
+  return (
+    <p id="lobby-settings-summary" className="lobby-settings-summary">
+      {settings.maxRounds} rounds · {formatDuration(settings.roundDurationMs)} per round
+    </p>
+  );
+}

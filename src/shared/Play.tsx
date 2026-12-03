@@ -1,6 +1,8 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { goHome } from "./Lobby";
 import { BackIcon } from "./icons";
+import { useCountdown } from "./useCountdown";
+import type { GameConnection } from "./useGameConnection";
 
 // The frame every in-game screen shares (styled by /shared/play.css): a
 // top bar with the game title and room code, the scrolling cards, and a
@@ -42,5 +44,56 @@ export function CtaNote({ strong, text }: { strong?: string; text?: string }) {
       {strong && <strong>{strong}</strong>}
       {text && <span>{text}</span>}
     </p>
+  );
+}
+
+/**
+ * The round's countdown ring (styled by /shared/play.css). Turns red for the
+ * last five seconds and pulses once a second, if the game's CSS defines
+ * `.countdown-ring.urgent`. `onZero` runs once when it reaches zero.
+ */
+export function CountdownRing({
+  connection,
+  endsAt,
+  durationMs,
+  onZero,
+}: {
+  connection: Pick<GameConnection, "timeUp">;
+  endsAt: number;
+  durationMs: number;
+  onZero?: () => void;
+}) {
+  const { remainingMs, seconds } = useCountdown(connection, endsAt, durationMs, onZero);
+  const urgent = remainingMs > 0 && seconds <= 5;
+  const style = {
+    "--pct": String(durationMs > 0 ? Math.round((remainingMs / durationMs) * 100) : 100),
+    "--ring-color": urgent ? "#c0392b" : "#1f6feb",
+  } as CSSProperties;
+  // A new key each urgent second remounts the ring, restarting the pulse.
+  return (
+    <div key={urgent ? `urgent-${seconds}` : "calm"} className={"countdown-ring" + (urgent ? " urgent" : "")} style={style}>
+      <div className="countdown-ring-inner">{seconds}</div>
+    </div>
+  );
+}
+
+/** "Connected" with a green dot, or "Disconnected" with a red one (styled by each game as .guess-dot). */
+export function ConnectionStatus({ connected }: { connected: boolean }) {
+  return (
+    <span className="play-connection">
+      <span className={"guess-dot " + (connected ? "connected" : "disconnected")} />
+      <span>{connected ? "Connected" : "Disconnected"}</span>
+    </span>
+  );
+}
+
+/** One segment per round, filled in up to the current one. */
+export function RoundTrack({ roundNumber, maxRounds }: { roundNumber: number; maxRounds: number }) {
+  return (
+    <div className="round-track">
+      {Array.from({ length: maxRounds }, (_, i) => (
+        <span key={i} className={i < roundNumber ? "done" : undefined} />
+      ))}
+    </div>
   );
 }
