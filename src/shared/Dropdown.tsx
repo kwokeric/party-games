@@ -4,7 +4,13 @@ import { useEffect, useRef, useState } from "react";
 // showing the current choice that opens a list of options below it.
 
 export type DropdownOption<T> =
-  | { value: T; label: string; className?: string }
+  | {
+      value: T;
+      label: string;
+      /** A shorter label for the chip when this option is chosen. */
+      chipLabel?: string;
+      className?: string;
+    }
   /** A thin line between groups of options. */
   | "divider";
 
@@ -41,7 +47,7 @@ export function Dropdown<T>({
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
-        <span>{current && current !== "divider" ? current.label : ""}</span>
+        <span>{current && current !== "divider" ? (current.chipLabel ?? current.label) : ""}</span>
         <svg width="10" height="6" viewBox="0 0 10 6">
           <path d="M1 1l4 4 4-4" stroke="#067bc2" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
         </svg>

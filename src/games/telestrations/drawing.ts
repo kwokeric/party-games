@@ -7,44 +7,49 @@
 // {x,y} stream this file records is what streaming would forward as it's
 // drawn, instead of a one-shot image blob.
 
-export const NORM_WIDTH = 1000;
-export const NORM_HEIGHT = 750;
+import { NORM_HEIGHT, NORM_WIDTH, type Point } from "./rules";
+
+export { NORM_HEIGHT, NORM_WIDTH };
 
 const DEFAULT_COLOR = "#1a1a1a";
 const DEFAULT_LINE_WIDTH = 7;
 
-function clamp(value, min, max) {
+export type DrawingState = { strokes: Point[][]; currentStroke: Point[] | null };
+
+export type DrawOptions = { color?: string; lineWidth?: number };
+
+function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value));
 }
 
-export function createDrawingState() {
+export function createDrawingState(): DrawingState {
   return { strokes: [], currentStroke: null };
 }
 
-export function isEmpty(state) {
+export function isEmpty(state: DrawingState) {
   return state.strokes.length === 0;
 }
 
-export function beginStroke(state, point) {
+export function beginStroke(state: DrawingState, point: Point) {
   state.currentStroke = [point];
   state.strokes.push(state.currentStroke);
 }
 
-export function addPoint(state, point) {
+export function addPoint(state: DrawingState, point: Point) {
   if (!state.currentStroke) return;
   state.currentStroke.push(point);
 }
 
-export function endStroke(state) {
+export function endStroke(state: DrawingState) {
   state.currentStroke = null;
 }
 
-export function undo(state) {
+export function undo(state: DrawingState) {
   state.strokes.pop();
   state.currentStroke = null;
 }
 
-export function clear(state) {
+export function clear(state: DrawingState) {
   state.strokes = [];
   state.currentStroke = null;
 }
@@ -53,7 +58,7 @@ export function clear(state) {
 // using the canvas's own rendered size (so it works at any CSS size/zoom)
 // and clamping so a drag that leaves the canvas still records a sane point
 // instead of one that falls off the normalized space entirely.
-export function toNormalizedPoint(clientX, clientY, rect) {
+export function toNormalizedPoint(clientX: number, clientY: number, rect: DOMRect): Point {
   const x = ((clientX - rect.left) / rect.width) * NORM_WIDTH;
   const y = ((clientY - rect.top) / rect.height) * NORM_HEIGHT;
   return { x: clamp(x, 0, NORM_WIDTH), y: clamp(y, 0, NORM_HEIGHT) };
@@ -63,7 +68,13 @@ export function toNormalizedPoint(clientX, clientY, rect) {
 // canvasHeight, scaling from the normalized space — this is the same
 // function a live drawer's own canvas uses to redraw after an Undo/Clear
 // and that a guesser's canvas uses to render a drawing it received.
-export function renderStrokes(ctx, strokes, canvasWidth, canvasHeight, options = {}) {
+export function renderStrokes(
+  ctx: CanvasRenderingContext2D,
+  strokes: Point[][],
+  canvasWidth: number,
+  canvasHeight: number,
+  options: DrawOptions = {},
+) {
   const scaleX = canvasWidth / NORM_WIDTH;
   const scaleY = canvasHeight / NORM_HEIGHT;
   const lineWidth = options.lineWidth ?? DEFAULT_LINE_WIDTH;
@@ -93,6 +104,16 @@ export function renderStrokes(ctx, strokes, canvasWidth, canvasHeight, options =
   }
 }
 
+/** Sizes a canvas's bitmap to its on-screen size (times the pixel ratio) and draws the strokes on it. */
+export function paintStrokes(canvas: HTMLCanvasElement, strokes: Point[][], options: DrawOptions = {}) {
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(rect.width * dpr);
+  canvas.height = Math.round(rect.height * dpr);
+  const ctx = canvas.getContext("2d");
+  if (ctx) renderStrokes(ctx, strokes, canvas.width, canvas.height, options);
+}
+
 // Wires pointer events on `canvasEl` to a drawing state + live redraw, and
 // returns a small API for the surrounding UI (Undo/Clear buttons, reading
 // the strokes out to submit). Sizes the canvas's backing bitmap by
@@ -100,25 +121,35 @@ export function renderStrokes(ctx, strokes, canvasWidth, canvasHeight, options =
 // normalized space above so the DPR scaling never leaks into the data.
 const DRAFT_THROTTLE_MS = 250;
 
-export function attachDrawingCanvas(canvasEl, options = {}) {
-  const ctx = canvasEl.getContext("2d");
+export type DrawingCanvas = {
+  undo(): void;
+  clear(): void;
+  getStrokes(): Point[][];
+  isEmpty(): boolean;
+  loadStrokes(strokes: Point[][]): void;
+  destroy(): void;
+};
+
+export function attachDrawingCanvas(
+  canvasEl: HTMLCanvasElement,
+  options: DrawOptions & { onChange?: (state: DrawingState) => void } = {},
+): DrawingCanvas {
   const state = createDrawingState();
-  let activePointerId = null;
+  let activePointerId: number | null = null;
   let lastChangeNotifyAt = 0;
 
+  const ctx = canvasEl.getContext("2d");
+
+  // Resizing clears the bitmap, so it only happens when the canvas changes size.
   function resize() {
-    const rect = canvasEl.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
-    canvasEl.width = Math.round(rect.width * dpr);
-    canvasEl.height = Math.round(rect.height * dpr);
-    redraw();
+    paintStrokes(canvasEl, state.strokes, options);
   }
 
   function redraw() {
-    renderStrokes(ctx, state.strokes, canvasEl.width, canvasEl.height, options);
+    if (ctx) renderStrokes(ctx, state.strokes, canvasEl.width, canvasEl.height, options);
   }
 
-  function pointFromEvent(event) {
+  function pointFromEvent(event: PointerEvent) {
     const rect = canvasEl.getBoundingClientRect();
     return toNormalizedPoint(event.clientX, event.clientY, rect);
   }
@@ -139,7 +170,7 @@ export function attachDrawingCanvas(canvasEl, options = {}) {
     notifyChange();
   }
 
-  function onPointerDown(event) {
+  function onPointerDown(event: PointerEvent) {
     if (activePointerId !== null) return;
     activePointerId = event.pointerId;
     canvasEl.setPointerCapture(activePointerId);
@@ -148,14 +179,14 @@ export function attachDrawingCanvas(canvasEl, options = {}) {
     notifyChange();
   }
 
-  function onPointerMove(event) {
+  function onPointerMove(event: PointerEvent) {
     if (event.pointerId !== activePointerId) return;
     addPoint(state, pointFromEvent(event));
     redraw();
     notifyChangeThrottled();
   }
 
-  function onPointerUp(event) {
+  function onPointerUp(event: PointerEvent) {
     if (event.pointerId !== activePointerId) return;
     canvasEl.releasePointerCapture(activePointerId);
     activePointerId = null;

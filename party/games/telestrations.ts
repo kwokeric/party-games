@@ -4,43 +4,38 @@ import {
   type WSMessage,
 } from "partyserver";
 import { GameServer } from "../game-server";
-import prompts from "../../public/games/telestrations/prompts.json";
+import prompts from "../../src/games/telestrations/prompts.json";
+import {
+  DEFAULT_DIFFICULTY,
+  DEFAULT_ROUND_DURATION_MS,
+  MAX_PLAYERS,
+  MAX_ROUND_DURATION_MS,
+  MIN_PLAYERS,
+  MIN_ROUND_DURATION_MS,
+  NORM_HEIGHT,
+  NORM_WIDTH,
+  type Difficulty,
+  type Entry,
+  type Point,
+} from "../../src/games/telestrations/rules";
 
 // The full chain-rotation engine (rotation math, private per-turn delivery,
 // alarm-forced placeholders, a freely-browsable reveal at the end), with
 // real freehand drawings: draw rounds submit vector strokes (see
-// public/games/telestrations/drawing.js for the client-side canvas and the
-// matching NORM_WIDTH/NORM_HEIGHT normalized space), guess rounds submit
+// src/games/telestrations/drawing.ts for the client-side canvas and the
+// NORM_WIDTH/NORM_HEIGHT normalized space in rules.ts), guess rounds submit
 // text, alternating by entry index. This DO never renders a stroke itself —
 // it only stores and relays the point data — so there's no dependency on
-// drawing.js's DOM-only pieces (canvas, pointer events) here.
+// drawing.ts's DOM-only pieces (canvas, pointer events) here.
 
 type Phase = "lobby" | "playing" | "results";
 
-const MIN_PLAYERS = 4;
-const MAX_PLAYERS = 8;
-
-const MIN_ROUND_DURATION_MS = 20_000;
-const MAX_ROUND_DURATION_MS = 120_000;
-const DURATION_STEP_MS = 10_000;
-const DEFAULT_ROUND_DURATION_MS = 60_000;
-
-type Difficulty = "easy" | "hard";
-const DEFAULT_DIFFICULTY: Difficulty = "easy";
-
-// Must match drawing.js's NORM_WIDTH/NORM_HEIGHT — this is the fixed space
-// every client normalizes stroke points into, so a drawing replays
-// correctly on any viewer's screen regardless of their canvas's own size.
-const NORM_WIDTH = 1000;
-const NORM_HEIGHT = 750;
 // Generous but bounded, so a malformed or hostile client can't balloon a
 // drawing's payload before it gets relayed on to every other player.
 const MAX_STROKES = 500;
 const MAX_POINTS_PER_STROKE = 800;
 const MAX_TOTAL_POINTS = 6000;
 
-type Point = { x: number; y: number };
-type Entry = { type: "text"; text: string } | { type: "drawing"; strokes: Point[][] };
 type Chain = { entries: Entry[] };
 
 type Player = {

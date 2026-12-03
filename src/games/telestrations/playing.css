@@ -52,7 +52,7 @@
 
 /* The status card is tight on narrow screens: keep the dot, drop the word. */
 @media (max-width: 480px) {
-  .play-view .tele-connection-text {
+  .play-view .tele-status .play-connection > span:last-child {
     display: none;
   }
 }
