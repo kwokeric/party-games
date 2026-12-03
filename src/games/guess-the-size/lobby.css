@@ -101,10 +101,13 @@
 
 /* A static, non-interactive taste of the actual guessing screen — real
    objects at their true relative scale. */
+/* A still of the guessing screen: the same cream stage and ground line,
+   the reference object in ink and the one being guessed in the accent
+   blue, like #object-a / #object-b in guessing.css. */
 .lobby-preview-stage {
   position: relative;
   height: 170px;
-  background: #12141a;
+  background: #f3efe7;
   border-radius: 8px;
   display: flex;
   align-items: flex-end;
@@ -120,29 +123,40 @@
   left: 16px;
   right: 16px;
   bottom: 40px;
-  border-top: 2px solid #445;
+  border-top: 2px solid rgba(0, 0, 0, 0.12);
 }
 
-/* Matches .obj's default color in game.css — the guessing screen doesn't
-   color-code its two objects differently, so neither should this preview. */
 .lobby-preview-obj {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  color: #f4a261;
+  color: #3a3732;
+}
+
+.lobby-preview-obj.is-guess {
+  color: var(--lb-accent);
 }
 
 .lobby-preview-obj .obj-visual svg {
   display: block;
 }
 
+/* Hung below the ground line, so the drawings stand on it. */
 .lobby-preview-obj .obj-label {
-  position: static;
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
   margin-top: 8px;
   font-size: 11px;
-  color: #ccc;
+  font-weight: 600;
+  color: var(--lb-ink-soft);
   white-space: nowrap;
+}
+
+.lobby-preview-obj.is-guess .obj-label {
+  color: var(--lb-accent);
 }
 
 .lobby-panel h3 {

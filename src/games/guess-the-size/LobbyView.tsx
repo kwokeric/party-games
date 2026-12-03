@@ -73,7 +73,7 @@ function Preview() {
         <ObjectVisual svg={elephant} spanRef={elephantRef} />
         <span className="obj-label">African Elephant</span>
       </div>
-      <div className="lobby-preview-obj">
+      <div className="lobby-preview-obj is-guess">
         <ObjectVisual svg={beetle} spanRef={beetleRef} />
         <span className="obj-label">VW Beetle</span>
       </div>
