@@ -56,15 +56,26 @@ export type PodiumEntry = { id: string; name: string; score: string };
  * the middle. With fewer than three players the missing steps are left out.
  * `entries` is best first.
  */
-export function Podium({ entries, avatarIndex }: { entries: PodiumEntry[]; avatarIndex: (id: string) => number }) {
+export function Podium({
+  entries,
+  avatarIndex,
+  colorOf,
+  className,
+}: {
+  entries: PodiumEntry[];
+  avatarIndex: (id: string) => number;
+  /** For games that give players their own colors. */
+  colorOf?: (id: string) => string | undefined;
+  className?: string;
+}) {
   return (
-    <div className="play-podium">
+    <div className={"play-podium" + (className ? ` ${className}` : "")}>
       {[2, 1, 3].map((place) => {
         const entry = entries[place - 1];
         if (!entry) return null;
         return (
           <div key={place} className={`play-podium-slot place-${place}`}>
-            <Avatar name={entry.name} index={avatarIndex(entry.id)} />
+            <Avatar name={entry.name} index={avatarIndex(entry.id)} color={colorOf?.(entry.id)} />
             <span className="play-podium-name">{entry.name}</span>
             <div className="play-podium-step">
               <b>{place}</b>

@@ -4,6 +4,19 @@ import {
   type WSMessage,
 } from "partyserver";
 import { GameServer } from "../game-server";
+import {
+  chebyshevDistance,
+  COLS,
+  DEFAULT_GUESS_DURATION_MS,
+  hueOf,
+  MAX_CLUE_LENGTH,
+  MAX_GUESS_DURATION_MS,
+  MAX_PLAYERS,
+  MIN_GUESS_DURATION_MS,
+  MIN_PLAYERS,
+  ROWS,
+  type Cell,
+} from "../../src/games/hues-and-clues/rules";
 
 // Each round: one player (the clue-giver) privately gets 4 random cells on
 // the grid, picks one as their secret target, then gives everyone a single
@@ -13,40 +26,24 @@ import { GameServer } from "../game-server";
 // the first), and the same turn order goes around again for a final guess.
 // Scoring is based on that final guess. Clue-giving rotates through every
 // player once per game. Colors are never sent over the wire — only
-// {col, row} — see public/games/hues-and-clues/grid.js, which must stay in
-// sync with COLS/ROWS/distance below.
+// {col, row} — the board size and color math are shared with the page
+// through src/games/hues-and-clues/rules.ts.
 
 type Phase = "lobby" | "turn" | "guessing" | "clue2" | "reveal" | "final";
 
-const MIN_PLAYERS = 3;
-const MAX_PLAYERS = 8;
-
-// Must match grid.js's COLS/ROWS exactly — this is the shared coordinate
-// space every client renders the same grid from.
-const COLS = 26;
-const ROWS = 16;
 const CARD_OPTIONS_COUNT = 4;
 
 const TURN_DURATION_MS = 60_000; // time to pick a card + give the first clue
 const CLUE2_DURATION_MS = 45_000; // time to give the second clue
 
-// Per-guesser turn timer is host-configurable; `null` means no limit at
-// all (the default) — the turn simply waits for that player to act, same
-// "no timer" convention as Match the Color/Telestrations' round settings.
-const MIN_GUESS_DURATION_MS = 15_000;
-const MAX_GUESS_DURATION_MS = 60_000;
-const DEFAULT_GUESS_DURATION_MS: number | null = null;
 // With no guess limit, how long a disconnected guesser has to come back
 // before their turn is skipped.
 const ABSENT_GUESSER_GRACE_MS = 30_000;
-
-const MAX_CLUE_LENGTH = 24;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-type Cell = { col: number; row: number };
 type GuessRound = 1 | 2;
 
 type Player = {
@@ -62,10 +59,6 @@ type Player = {
   score: number;
 };
 
-function chebyshevDistance(a: Cell, b: Cell): number {
-  return Math.max(Math.abs(a.col - b.col), Math.abs(a.row - b.row));
-}
-
 function pointsForDistance(distance: number): number {
   if (distance === 0) return 3;
   if (distance === 1) return 2;
@@ -79,14 +72,6 @@ function randomCell(): Cell {
 
 function cellKey(cell: Cell): string {
   return `${cell.col},${cell.row}`;
-}
-
-// Same hue math as grid.js's cellColor — hue is the angle around the
-// board's center (0° = red at the top, increasing clockwise).
-function hueOf(cell: Cell): number {
-  const nx = (cell.col - (COLS - 1) / 2) / ((COLS - 1) / 2);
-  const ny = (cell.row - (ROWS - 1) / 2) / ((ROWS - 1) / 2);
-  return ((Math.atan2(ny, nx) * 180) / Math.PI + 90 + 360) % 360;
 }
 
 // One card per equal slice of the color wheel (starting at a random

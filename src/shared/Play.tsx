@@ -8,9 +8,9 @@ import type { GameConnection } from "./useGameConnection";
 // top bar with the game title and room code, the scrolling cards, and a
 // bar pinned to the bottom for the main action.
 
-export function PlayView({ children, cta }: { children: ReactNode; cta?: ReactNode }) {
+export function PlayView({ children, cta, className }: { children: ReactNode; cta?: ReactNode; className?: string }) {
   return (
-    <section className="view play-view">
+    <section className={"view play-view" + (className ? ` ${className}` : "")}>
       <div className="play-shell">{children}</div>
       {cta && (
         <div className="play-cta">
@@ -21,7 +21,8 @@ export function PlayView({ children, cta }: { children: ReactNode; cta?: ReactNo
   );
 }
 
-export function PlayTopbar({ title, subtitle, room }: { title: string; subtitle: string; room: string | null }) {
+/** `extra` goes between the title and the room code (a countdown, say). */
+export function PlayTopbar({ title, subtitle, room, extra }: { title: string; subtitle: string; room: string | null; extra?: ReactNode }) {
   return (
     <header className="play-topbar">
       <button className="play-back-btn" type="button" aria-label="Back to home" onClick={goHome}>
@@ -31,6 +32,7 @@ export function PlayTopbar({ title, subtitle, room }: { title: string; subtitle:
         <h1>{title}</h1>
         <p>{subtitle}</p>
       </div>
+      {extra}
       <span className="play-code">{room ?? "(none)"}</span>
     </header>
   );
@@ -57,11 +59,13 @@ export function CountdownRing({
   endsAt,
   durationMs,
   onZero,
+  className,
 }: {
   connection: Pick<GameConnection, "timeUp">;
   endsAt: number;
   durationMs: number;
   onZero?: () => void;
+  className?: string;
 }) {
   const { remainingMs, seconds } = useCountdown(connection, endsAt, durationMs, onZero);
   const urgent = remainingMs > 0 && seconds <= 5;
@@ -71,7 +75,7 @@ export function CountdownRing({
   } as CSSProperties;
   // A new key each urgent second remounts the ring, restarting the pulse.
   return (
-    <div key={urgent ? `urgent-${seconds}` : "calm"} className={"countdown-ring" + (urgent ? " urgent" : "")} style={style}>
+    <div key={urgent ? `urgent-${seconds}` : "calm"} className={"countdown-ring" + (className ? ` ${className}` : "") + (urgent ? " urgent" : "")} style={style}>
       <div className="countdown-ring-inner">{seconds}</div>
     </div>
   );
