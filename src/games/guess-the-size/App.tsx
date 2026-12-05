@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useGameConnection } from "../../shared/useGameConnection";
+import { useHostSettings } from "../../shared/useHostSettings";
 import { FinalView } from "./FinalView";
 import { GuessingView } from "./GuessingView";
 import { LobbyView } from "./LobbyView";
@@ -10,7 +11,7 @@ import type { Final, Phase, Player, Reveal, Round, ServerMessage, Settings } fro
 export function App() {
   const [myId, setMyId] = useState<string | null>(null);
   const [players, setPlayers] = useState<Player[]>([]);
-  const [settings, setSettings] = useState<Settings>({ maxRounds: DEFAULT_MAX_ROUNDS, roundDurationMs: DEFAULT_ROUND_DURATION_MS });
+  const { settings, fromServer: settingsFromServer, change: showSettings } = useHostSettings<Settings>({ maxRounds: DEFAULT_MAX_ROUNDS, roundDurationMs: DEFAULT_ROUND_DURATION_MS });
   const [view, setView] = useState<Phase>("lobby");
   const [round, setRound] = useState<Round | null>(null);
   const [reveal, setReveal] = useState<Reveal | null>(null);
@@ -29,7 +30,7 @@ export function App() {
         break;
       case "players":
         setPlayers(message.players);
-        if (message.settings) setSettings(message.settings);
+        if (message.settings) settingsFromServer(message.settings);
         if (message.phase === "lobby") {
           shownRound.current = null;
           setView("lobby");
@@ -63,7 +64,7 @@ export function App() {
 
   // The host's own changes show right away; the server echoes them to everyone.
   function changeSettings(next: Settings) {
-    setSettings(next);
+    showSettings(next);
     send({ type: "settings", maxRounds: next.maxRounds, roundDurationMs: next.roundDurationMs });
   }
 

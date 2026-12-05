@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useGameConnection } from "../../shared/useGameConnection";
+import { useHostSettings } from "../../shared/useHostSettings";
 import { PLAYER_PALETTE } from "./Board";
 import { Clue2View } from "./Clue2View";
 import { FinalView } from "./FinalView";
@@ -32,7 +33,7 @@ export function App() {
   const [phase, setPhase] = useState<Phase>("lobby");
   const [range, setRange] = useState({ minPlayers: MIN_PLAYERS, maxPlayers: MAX_PLAYERS });
   const [clueGiverId, setClueGiverId] = useState<string | null>(null);
-  const [settings, setSettings] = useState<Settings>({ guessDurationMs: DEFAULT_GUESS_DURATION_MS });
+  const { settings, fromServer: settingsFromServer, change: showSettings } = useHostSettings<Settings>({ guessDurationMs: DEFAULT_GUESS_DURATION_MS });
   const [view, setView] = useState<View>("lobby");
   const [turn, setTurn] = useState<Turn | null>(null);
   // The clue-giver's secret color, from picking a card through the second clue.
@@ -60,7 +61,7 @@ export function App() {
         setPhase(message.phase);
         setRange({ minPlayers: message.minPlayers, maxPlayers: message.maxPlayers });
         setClueGiverId(message.clueGiverId);
-        if (message.settings) setSettings(message.settings);
+        if (message.settings) settingsFromServer(message.settings);
         if (message.phase === "lobby") setView("lobby");
         break;
       case "turn-start": {
@@ -124,7 +125,7 @@ export function App() {
 
   // The host's own changes show right away; the server echoes them to everyone.
   function changeSettings(next: Settings) {
-    setSettings(next);
+    showSettings(next);
     send({ type: "settings", guessDurationMs: next.guessDurationMs });
   }
 

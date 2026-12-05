@@ -101,10 +101,11 @@ function SettingsPanel({ state, changeSettings }: Pick<Props, "state" | "changeS
   const imposters = effectiveImposterCount(state.settings, count);
   const allSelected = categories.length > 0 && categories.every((c) => settings.categories.includes(c.id));
 
+  // Kept in the list's order, as the server keeps them, so the server's
+  // copy matches what's on screen.
   function toggleCategory(id: string) {
-    changeSettings({
-      categories: settings.categories.includes(id) ? settings.categories.filter((c) => c !== id) : [...settings.categories, id],
-    });
+    const on = (c: string) => (c === id ? !settings.categories.includes(id) : settings.categories.includes(c));
+    changeSettings({ categories: categories.map((c) => c.id).filter(on) });
   }
 
   return (

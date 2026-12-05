@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { useGameConnection } from "../../shared/useGameConnection";
+import { useHostSettings } from "../../shared/useHostSettings";
 import { MAX_PLAYERS, MIN_PLAYERS } from "./rules";
 import { LobbyView } from "./LobbyView";
 import { RevealView } from "./RevealView";
@@ -22,6 +23,7 @@ const INITIAL: RoomState = {
 export function App() {
   const [myId, setMyId] = useState<string | null>(null);
   const [state, setState] = useState<RoomState>(INITIAL);
+  const hostSettings = useHostSettings(INITIAL.settings);
   // This round's private deal, straight from the server. Only ever about
   // this player.
   const [deal, setDeal] = useState<Deal | null>(null);
@@ -42,6 +44,7 @@ export function App() {
       case "players": {
         const { type: _, ...room } = message;
         setState(room);
+        hostSettings.fromServer(room.settings);
         if (room.phase === "lobby") {
           shownDeal.current = null;
           setDeal(null);
@@ -68,12 +71,14 @@ export function App() {
   });
 
   const send = connection.send;
-  const table = makeTable(state, myId);
+  // The room as the server sent it, with the host's pending settings.
+  const shown: RoomState = { ...state, settings: hostSettings.settings };
+  const table = makeTable(shown, myId);
 
   // The host's settings change on screen right away rather than waiting
   // for the server to echo them back.
   function changeSettings(patch: Partial<Settings>) {
-    setState((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
+    hostSettings.change({ ...hostSettings.settings, ...patch });
     send({ type: "settings", settings: patch });
   }
 
@@ -88,12 +93,12 @@ export function App() {
   const room = connection.room;
   switch (view) {
     case "lobby":
-      return <LobbyView room={room} state={state} table={table} send={send} changeSettings={changeSettings} />;
+      return <LobbyView room={room} state={shown} table={table} send={send} changeSettings={changeSettings} />;
     case "reveal":
       return <RevealView key={dealNumber} room={room} deal={deal} table={table} send={send} />;
     case "voting":
       return <VotingView key={dealNumber} room={room} deal={deal} myVote={state.myVote} table={table} send={send} />;
     case "results":
-      return <ResultsView key={dealNumber} room={room} state={state} results={results!} table={table} send={send} />;
+      return <ResultsView key={dealNumber} room={room} state={shown} results={results!} table={table} send={send} />;
   }
 }

@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import type { TournamentSettings } from "../../shared/TournamentSettings";
 import { useGameConnection } from "../../shared/useGameConnection";
+import { useHostSettings } from "../../shared/useHostSettings";
 import { FinalView } from "./FinalView";
 import { LobbyView } from "./LobbyView";
 import { PlayingView } from "./PlayingView";
@@ -13,7 +14,7 @@ const roundKey = (r: Round) => `${r.roundNumber}|${JSON.stringify(r.target)}|${r
 export function App() {
   const [myId, setMyId] = useState<string | null>(null);
   const [players, setPlayers] = useState<Player[]>([]);
-  const [settings, setSettings] = useState<TournamentSettings>({ maxRounds: DEFAULT_MAX_ROUNDS, roundDurationMs: DEFAULT_ROUND_DURATION_MS });
+  const { settings, fromServer: settingsFromServer, change: showSettings } = useHostSettings<TournamentSettings>({ maxRounds: DEFAULT_MAX_ROUNDS, roundDurationMs: DEFAULT_ROUND_DURATION_MS });
   const [view, setView] = useState<Phase>("lobby");
   const [round, setRound] = useState<Round | null>(null);
   const [reveal, setReveal] = useState<Reveal | null>(null);
@@ -29,7 +30,7 @@ export function App() {
         break;
       case "players":
         setPlayers(message.players);
-        if (message.settings) setSettings(message.settings);
+        if (message.settings) settingsFromServer(message.settings);
         if (message.phase === "lobby") {
           shownRound.current = null;
           setView("lobby");
@@ -62,7 +63,7 @@ export function App() {
 
   // The host's own changes show right away; the server echoes them to everyone.
   function changeSettings(next: TournamentSettings) {
-    setSettings(next);
+    showSettings(next);
     send({ type: "settings", maxRounds: next.maxRounds, roundDurationMs: next.roundDurationMs });
   }
 
