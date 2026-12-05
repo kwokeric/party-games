@@ -1,5 +1,5 @@
 /* Playing screen. The page chrome (header, cards, pinned button, timer
-   ring, round track) comes from /shared/play.css. */
+   ring, round track) comes from shared/play.css. */
 
 .play-view .mtc-status {
   flex-direction: row;

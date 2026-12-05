@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { connectGame } from "../../public/shared/connection.js";
+import { connectGame, type Connection, type ConnectionStatus } from "./connection";
 import { isHostUrl, pid, playerName, room } from "./room";
 
-export type ConnectionStatus = "connecting" | "connected" | "reconnecting";
+export type { ConnectionStatus };
 
 export type GameConnection = {
   /** The room code from the URL, or null if there isn't one. */
@@ -22,8 +22,8 @@ export type GameConnection = {
 
 /**
  * Connects this page to its game room (`/parties/<party>/<room>`) for as
- * long as the component is mounted, using the same self-healing connection
- * as the vanilla pages: automatic reconnects, heartbeat, the reconnecting
+ * long as the component is mounted, using the self-healing connection in
+ * connection.ts: automatic reconnects, heartbeat, the reconnecting
  * banner and the server clock.
  *
  * `onMessage` gets every parsed message from the server. The server
@@ -38,7 +38,7 @@ export function useGameConnection<M = any>(party: string, onMessage: (message: M
   });
 
   const [status, setStatus] = useState<ConnectionStatus>("connecting");
-  const connRef = useRef<ReturnType<typeof connectGame> | null>(null);
+  const connRef = useRef<Connection | null>(null);
 
   useEffect(() => {
     if (!room) {

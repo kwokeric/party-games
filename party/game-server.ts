@@ -16,7 +16,7 @@ import { Server, type Connection } from "partyserver";
 //    LOBBY_GRACE_MS, so a phone that blinks offline keeps its seat, its ready
 //    state and its host badge.
 //
-// 3. It answers the client's "ping" heartbeat (see /shared/connection.js),
+// 3. It answers the client's "ping" heartbeat (see src/shared/connection.ts),
 //    which is how a phone that just woke up notices its socket silently died.
 //    The heartbeat also works the other way: a connection that has sent
 //    nothing for STALE_CONNECTION_MS (a phone that died or slept without

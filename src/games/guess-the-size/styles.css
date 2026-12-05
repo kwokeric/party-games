@@ -2,11 +2,11 @@
    them in before). Everything is pulled in through this one file so the
    build emits a single stylesheet per page in exactly this order (separate
    imports get split into shared chunks and reordered). */
-@import "../../../public/normalize.css";
-@import "../../../public/styles.css";
+@import "../../shared/normalize.css";
+@import "../../shared/base.css";
 @import "./game.css";
 @import "./lobby.css";
-@import "../../../public/shared/lobby.css";
-@import "../../../public/shared/play.css";
+@import "../../shared/lobby.css";
+@import "../../shared/play.css";
 @import "./guessing.css";
 @import "./reveal.css";

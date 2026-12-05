@@ -1,5 +1,7 @@
-// Registry of playable games. Shared by the home page (to list games)
-// and the lobby party (to validate room creation requests).
+// Registry of playable games. Shared by the home page (to list games),
+// the lobby screen (for the banner tile) and the lobby party (to validate
+// room creation requests). The icons are SVG markup strings rather than
+// components so the server can import this file too.
 
 const RULER_ICON = `
   <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
@@ -48,8 +50,20 @@ const MASK_ICON = `
   </svg>
 `;
 
-/** @type {{id: string, title: string, description: string, path: string, badge: string, icon: string, tile: {tint: string, tilt: string}}[]} */
-export const GAMES = [
+export type GameInfo = {
+  id: string;
+  title: string;
+  description: string;
+  /** The game page, e.g. "/games/imposter/". */
+  path: string;
+  /** The player range, e.g. "3-12 Players". */
+  badge: string;
+  /** SVG markup for the game's tile. */
+  icon: string;
+  tile: { tint: string; tilt: string };
+};
+
+export const GAMES: GameInfo[] = [
   {
     id: "guess-the-size",
     title: "Guess the Size",

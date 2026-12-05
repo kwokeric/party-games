@@ -11,6 +11,7 @@
 //
 // The server replays the current game state on every connect, so each
 // game's message handler doubles as its "catch up after reconnect" path.
+// Pages use it through useGameConnection.
 
 const HEARTBEAT_MS = 15_000;
 const PONG_TIMEOUT_MS = 5_000;
@@ -24,6 +25,8 @@ const MAX_QUEUED = 50;
 // server ignores a nudge before its deadline and handles each deadline
 // once, so the repeats only matter if the first one arrived a hair early.
 const TIME_UP_NUDGES_MS = [0, 1500, 4000];
+
+export type ConnectionStatus = "connecting" | "connected" | "reconnecting";
 
 // Server clock minus this device's clock. Phone clocks can be off by
 // seconds, and every round deadline comes from the server.
@@ -56,7 +59,7 @@ function randomId() {
  * a reconnect comes back as the SAME player (the server re-attaches the id
  * to the new connection), while a different tab joins as someone new.
  */
-export function playerIdFor(room) {
+export function playerIdFor(room: string) {
   const key = `pg:pid:${room}`;
   try {
     let pid = sessionStorage.getItem(key);
@@ -70,43 +73,53 @@ export function playerIdFor(room) {
   }
 }
 
-/**
- * Opens a self-healing connection to `/parties/<party>/<room>`.
- *
- * @param {{
- *   party: string,
- *   room: string,
- *   params?: Record<string, string>,
- *   onMessage: (data: any) => void,
- *   onStatus?: (status: "connecting" | "connected" | "reconnecting") => void,
- * }} options
- * @returns {{
- *   send: (data: string) => void,
- *   timeUp: (endsAt: number) => void,
- *   close: () => void,
- * }} Messages sent while disconnected are queued and delivered as soon as
- *   the socket reopens, so a tap during a brief drop isn't silently lost
- *   while the screen has already moved on. The server checks every message
- *   against the current phase, so one that's gone stale by then is simply
- *   ignored.
- */
-export function connectGame({ party, room, params = {}, onMessage, onStatus }) {
+export type ConnectOptions = {
+  party: string;
+  room: string;
+  /** Query parameters for the server; empty values are left out. */
+  params?: Record<string, string>;
+  onMessage: (data: any) => void;
+  onStatus?: (status: ConnectionStatus) => void;
+};
+
+export type Connection = {
+  /**
+   * Messages sent while disconnected are queued and delivered as soon as
+   * the socket reopens, so a tap during a brief drop isn't silently lost
+   * while the screen has already moved on. The server checks every message
+   * against the current phase, so one that's gone stale by then is simply
+   * ignored.
+   */
+  send: (data: string) => void;
+  /**
+   * Call when a countdown to the server deadline `endsAt` reaches zero
+   * (calling it again for the same deadline is a no-op). The server's own
+   * alarm normally ends the round, but alarms can run late; this makes
+   * sure the game moves on as soon as the deadline has really passed.
+   */
+  timeUp: (endsAt: number) => void;
+  /** Closes the connection for good: no more reconnects, timers or banner. */
+  close: () => void;
+};
+
+/** Opens a self-healing connection to `/parties/<party>/<room>`. */
+export function connectGame({ party, room, params = {}, onMessage, onStatus }: ConnectOptions): Connection {
   const protocol = location.protocol === "https:" ? "wss:" : "ws:";
   const query = new URLSearchParams(Object.entries(params).filter(([, v]) => v)).toString();
   const url = `${protocol}//${location.host}/parties/${party}/${room}${query ? `?${query}` : ""}`;
 
-  let ws = null;
+  let ws: WebSocket | null = null;
   let everConnected = false;
   let failedAttempts = 0;
-  let reconnectTimer = null;
-  let heartbeatTimer = null;
-  let pongTimer = null;
-  let outbox = [];
+  let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+  let pongTimer: ReturnType<typeof setTimeout> | null = null;
+  let outbox: string[] = [];
   let closed = false;
 
   const banner = createBanner(() => reconnectNow());
 
-  function setStatus(status) {
+  function setStatus(status: ConnectionStatus) {
     onStatus?.(status);
     if (status === "connected") {
       banner.hide();
@@ -117,11 +130,11 @@ export function connectGame({ party, room, params = {}, onMessage, onStatus }) {
 
   function open() {
     if (closed) return;
-    clearTimeout(reconnectTimer);
+    if (reconnectTimer) clearTimeout(reconnectTimer);
     reconnectTimer = null;
     setStatus(everConnected ? "reconnecting" : "connecting");
 
-    let socket;
+    let socket: WebSocket;
     try {
       socket = new WebSocket(url);
     } catch {
@@ -144,7 +157,7 @@ export function connectGame({ party, room, params = {}, onMessage, onStatus }) {
     socket.addEventListener("message", (event) => {
       if (ws !== socket) return;
       // Any traffic proves the socket is alive.
-      clearTimeout(pongTimer);
+      if (pongTimer) clearTimeout(pongTimer);
       pongTimer = null;
       if (event.data === "pong") return;
       let data;
@@ -220,8 +233,8 @@ export function connectGame({ party, room, params = {}, onMessage, onStatus }) {
   }
 
   function stopHeartbeat() {
-    clearInterval(heartbeatTimer);
-    clearTimeout(pongTimer);
+    if (heartbeatTimer) clearInterval(heartbeatTimer);
+    if (pongTimer) clearTimeout(pongTimer);
     heartbeatTimer = null;
     pongTimer = null;
   }
@@ -238,7 +251,7 @@ export function connectGame({ party, room, params = {}, onMessage, onStatus }) {
       open();
     }
   }
-  function onPageShow(event) {
+  function onPageShow(event: PageTransitionEvent) {
     if (event.persisted) wake();
   }
   document.addEventListener("visibilitychange", wake);
@@ -249,44 +262,35 @@ export function connectGame({ party, room, params = {}, onMessage, onStatus }) {
   open();
 
   let timeUpDeadline = 0;
-  let timeUpTimers = [];
+  let timeUpTimers: ReturnType<typeof setTimeout>[] = [];
+
+  function send(data: string) {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      try {
+        ws.send(data);
+        return;
+      } catch {}
+    }
+    outbox.push(data);
+    // A long outage shouldn't pile up an unbounded backlog (Telestrations
+    // sends a draft after every stroke); the newest messages matter most.
+    if (outbox.length > MAX_QUEUED) outbox = outbox.slice(-MAX_QUEUED);
+  }
 
   return {
-    /**
-     * Call when a countdown to the server deadline `endsAt` reaches zero
-     * (calling it again for the same deadline is a no-op). The server's own
-     * alarm normally ends the round, but alarms can run late; this makes
-     * sure the game moves on as soon as the deadline has really passed.
-     */
+    send,
+
     timeUp(endsAt) {
       if (!endsAt || endsAt === timeUpDeadline) return;
       timeUpDeadline = endsAt;
       for (const t of timeUpTimers) clearTimeout(t);
-      timeUpTimers = TIME_UP_NUDGES_MS.map((delay) => setTimeout(() => this.send("time-up"), delay));
+      timeUpTimers = TIME_UP_NUDGES_MS.map((delay) => setTimeout(() => send("time-up"), delay));
     },
 
-    send(data) {
-      if (ws && ws.readyState === WebSocket.OPEN) {
-        try {
-          ws.send(data);
-          return;
-        } catch {}
-      }
-      outbox.push(data);
-      // A long outage shouldn't pile up an unbounded backlog (Telestrations
-      // sends a draft after every stroke); the newest messages matter most.
-      if (outbox.length > MAX_QUEUED) outbox = outbox.slice(-MAX_QUEUED);
-    },
-
-    /**
-     * Closes the connection for good: no more reconnects, timers or banner.
-     * The vanilla pages never need this (the connection lives as long as
-     * the page); React components call it when they unmount.
-     */
     close() {
       if (closed) return;
       closed = true;
-      clearTimeout(reconnectTimer);
+      if (reconnectTimer) clearTimeout(reconnectTimer);
       for (const t of timeUpTimers) clearTimeout(t);
       stopHeartbeat();
       document.removeEventListener("visibilitychange", wake);
@@ -306,14 +310,15 @@ export function connectGame({ party, room, params = {}, onMessage, onStatus }) {
   };
 }
 
-function createBanner(onRetry) {
-  let el = null;
-  let textEl = null;
-  let retryBtn = null;
-  let showTimer = null;
+// The "Reconnecting…" banner, added to the page the first time it's needed.
+function createBanner(onRetry: () => void) {
+  let el: HTMLDivElement | null = null;
+  let textEl: HTMLSpanElement | null = null;
+  let retryBtn: HTMLButtonElement | null = null;
+  let showTimer: ReturnType<typeof setTimeout> | null = null;
 
   function ensure() {
-    if (el) return;
+    if (el) return { el, textEl: textEl!, retryBtn: retryBtn! };
     el = document.createElement("div");
     el.className = "conn-banner";
     el.setAttribute("role", "status");
@@ -329,28 +334,31 @@ function createBanner(onRetry) {
     retryBtn.textContent = "Retry now";
     retryBtn.hidden = true;
     retryBtn.addEventListener("click", onRetry);
-    el.append(spinner, textEl, retryBtn);
+    for (const child of [spinner, textEl, retryBtn]) el.appendChild(child);
     document.body.appendChild(el);
+    return { el, textEl, retryBtn };
+  }
+
+  function hide() {
+    if (showTimer) clearTimeout(showTimer);
+    showTimer = null;
+    if (el) el.hidden = true;
   }
 
   return {
-    show(text, offerRetry) {
-      ensure();
-      textEl.textContent = offerRetry ? "Can't reach the game. Still trying…" : text;
-      retryBtn.hidden = !offerRetry;
-      if (!el.hidden || showTimer) return;
+    show(text: string, offerRetry: boolean) {
+      const parts = ensure();
+      parts.textEl.textContent = offerRetry ? "Can't reach the game. Still trying…" : text;
+      parts.retryBtn.hidden = !offerRetry;
+      if (!parts.el.hidden || showTimer) return;
       showTimer = setTimeout(() => {
         showTimer = null;
-        el.hidden = false;
+        parts.el.hidden = false;
       }, BANNER_DELAY_MS);
     },
-    hide() {
-      clearTimeout(showTimer);
-      showTimer = null;
-      if (el) el.hidden = true;
-    },
+    hide,
     remove() {
-      this.hide();
+      hide();
       el?.remove();
       el = null;
     },

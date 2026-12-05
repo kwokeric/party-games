@@ -1,9 +1,9 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { GAMES } from "../../public/shared/games.js";
-import { playerColor, playerTilt } from "../../public/shared/lobby.js";
+import { GAMES } from "./games";
+import { playerColor, playerTilt } from "./Avatar";
 import { BackIcon, CheckIcon, CopyIcon, LogoIcon } from "./icons";
 
-// The lobby every game shares (styled by /shared/lobby.css): top bar, the
+// The lobby every game shares (styled by shared/lobby.css): top bar, the
 // banner with the room code, the Preview / How to play card, the game's
 // own settings, and the player list with the start bar. Same markup as the
 // vanilla pages, so the same CSS applies.

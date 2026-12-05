@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { serverNow } from "../../public/shared/connection.js";
+import { serverNow } from "./connection";
 import type { GameConnection } from "./useGameConnection";
 
 const TICK_MS = 250;

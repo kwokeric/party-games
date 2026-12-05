@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Avatar } from "./Avatar";
 
-// Ranked results shared by the scored games (styled by /shared/play.css):
+// Ranked results shared by the scored games (styled by shared/play.css):
 // rank badges, a row per player, and the podium on the final screen.
 
 export function Rank({ place }: { place: number }) {

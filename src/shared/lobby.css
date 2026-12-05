@@ -971,7 +971,7 @@
   }
 }
 
-/* Connection banner (see /shared/connection.js). Not scoped to
+/* Connection banner (see src/shared/connection.ts). Not scoped to
    .lobby-view: it floats over every screen, lobby or in-game. */
 .conn-banner {
   position: fixed;

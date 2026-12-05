@@ -1,0 +1,28 @@
+/* Base styles every game page starts from, before the shared lobby and
+   play styles. */
+body {
+  font-family: system-ui, sans-serif;
+  background: #f0eee6;
+  color: rgba(0, 0, 0, 0.85);
+}
+
+.page {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem;
+}
+
+button {
+  cursor: pointer;
+  border: none;
+  border-radius: 6px;
+  padding: 0.5rem 1rem;
+  background: #e63946;
+  color: white;
+  font-weight: 600;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

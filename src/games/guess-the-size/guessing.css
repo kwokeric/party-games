@@ -1,5 +1,5 @@
 /* Guessing screen. The page chrome (header, cards, pinned button, timer
-   ring, avatar stack) comes from /shared/play.css. */
+   ring, avatar stack) comes from shared/play.css. */
 
 .play-view .gts-status {
   flex-direction: row;

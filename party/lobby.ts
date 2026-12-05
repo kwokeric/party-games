@@ -1,5 +1,5 @@
 import { Server } from "partyserver";
-import { GAMES } from "../public/shared/games.js";
+import { GAMES } from "../src/shared/games";
 
 // The lobby is a single global room ("global") that maps room codes to the
 // game they belong to, so a player who only knows a code can be routed to

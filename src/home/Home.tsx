@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { GAMES } from "../../public/shared/games.js";
+import { GAMES } from "../shared/games";
 import { useCodeBoxes } from "./CodeBoxes";
 
 // The landing page: join a room by its code, or host a new one of any game.

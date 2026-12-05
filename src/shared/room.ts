@@ -1,4 +1,4 @@
-import { playerIdFor } from "../../public/shared/connection.js";
+import { playerIdFor } from "./connection";
 
 // Who this tab is, from the URL the home page sent it to:
 // /games/<id>/?room=ABCD&name=Sam&host=1

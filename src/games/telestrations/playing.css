@@ -1,5 +1,5 @@
 /* Draw and guess screens. The page chrome (header, cards, pinned button)
-   comes from /shared/play.css. */
+   comes from shared/play.css. */
 
 .play-view .tele-status {
   flex-direction: row;

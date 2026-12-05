@@ -4,7 +4,7 @@ import { BackIcon } from "./icons";
 import { useCountdown } from "./useCountdown";
 import type { GameConnection } from "./useGameConnection";
 
-// The frame every in-game screen shares (styled by /shared/play.css): a
+// The frame every in-game screen shares (styled by shared/play.css): a
 // top bar with the game title and room code, the scrolling cards, and a
 // bar pinned to the bottom for the main action.
 
@@ -50,7 +50,7 @@ export function CtaNote({ strong, text }: { strong?: string; text?: string }) {
 }
 
 /**
- * The round's countdown ring (styled by /shared/play.css). Turns red for the
+ * The round's countdown ring (styled by shared/play.css). Turns red for the
  * last five seconds and pulses once a second, if the game's CSS defines
  * `.countdown-ring.urgent`. `onZero` runs once when it reaches zero.
  */
