@@ -49,6 +49,11 @@ export type LobbyProps = {
   showReady?: boolean;
   /** Avatar color for games that assign players their own colors. */
   colorOf?: (player: LobbyPlayer) => string | undefined;
+  /**
+   * Replaces the player list (its heading and rows), for games that show
+   * players their own way, such as in teams. The start bar stays.
+   */
+  roster?: ReactNode;
   /** The line in the start bar ("Need at least 3 players"...). */
   hint?: string;
   /** The start bar's button: Start for the host, Ready up for everyone else. */
@@ -158,8 +163,37 @@ function IntroCard({
 }
 
 // The host counts as ready, since they're the one who starts the game.
-function PlayerList({ players, myId, maxPlayers, showReady = true, colorOf, hint, action }: LobbyProps) {
+function PlayerList(props: LobbyProps) {
+  const { players, showReady = true, roster, hint, action } = props;
   const readyCount = players.filter((p) => p.isHost || p.ready).length;
+  return (
+    <>
+      {roster ?? <PlayerRows {...props} />}
+      <div className="lobby-start-bar">
+        <div className="lobby-start-status">
+          <strong className="lobby-ready-count" hidden={!showReady || players.length === 0}>
+            {readyCount} of {players.length} ready
+          </strong>
+          <p className="lobby-hint" hidden={!hint}>
+            {hint}
+          </p>
+        </div>
+        {action && (
+          <button
+            className={"lobby-action-btn" + (action.active ? " is-ready" : "")}
+            type="button"
+            disabled={action.disabled}
+            onClick={action.onClick}
+          >
+            {action.label}
+          </button>
+        )}
+      </div>
+    </>
+  );
+}
+
+function PlayerRows({ players, myId, maxPlayers, showReady = true, colorOf }: LobbyProps) {
   return (
     <>
       <div className="lobby-players-head">
@@ -200,26 +234,6 @@ function PlayerList({ players, myId, maxPlayers, showReady = true, colorOf, hint
           );
         })}
       </ul>
-      <div className="lobby-start-bar">
-        <div className="lobby-start-status">
-          <strong className="lobby-ready-count" hidden={!showReady || players.length === 0}>
-            {readyCount} of {players.length} ready
-          </strong>
-          <p className="lobby-hint" hidden={!hint}>
-            {hint}
-          </p>
-        </div>
-        {action && (
-          <button
-            className={"lobby-action-btn" + (action.active ? " is-ready" : "")}
-            type="button"
-            disabled={action.disabled}
-            onClick={action.onClick}
-          >
-            {action.label}
-          </button>
-        )}
-      </div>
     </>
   );
 }

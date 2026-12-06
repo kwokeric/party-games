@@ -1,0 +1,11 @@
+/* This page's styles, in cascade order: this game's lobby.css has to come
+   before the shared lobby styles, and game.css last. Everything is pulled
+   in through this one file so the build emits a single stylesheet in
+   exactly this order (separate imports get split into shared chunks and
+   reordered). */
+@import "../../shared/normalize.css";
+@import "../../shared/base.css";
+@import "./lobby.css";
+@import "../../shared/lobby.css";
+@import "../../shared/play.css";
+@import "./game.css";

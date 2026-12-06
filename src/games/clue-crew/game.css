@@ -1,0 +1,291 @@
+/* Clue Crew's own styles, on top of the shared lobby and play styles. */
+
+.cc-page {
+  max-width: 1000px;
+}
+
+/* Some elements here set `display` in their class rule, which would
+   otherwise beat the browser's [hidden] rule. */
+[hidden] {
+  display: none !important;
+}
+
+.view {
+  margin-top: 1rem;
+}
+
+/* ---- Team colors ---- */
+.cc-page {
+  --cc-blue: #1f6feb;
+  --cc-blue-ink: #164eaa;
+  --cc-blue-soft: #e8f0fd;
+  --cc-orange: #c4520e;
+  --cc-orange-ink: #a3470c;
+  --cc-orange-soft: #fdeee3;
+  --cc-neutral: #d9d5cc;
+  --cc-neutral-ink: #3f3c36;
+  --cc-trap: #1f1d1a;
+}
+
+/* ---- Cards (the lobby preview; the board reuses them) ---- */
+.cc-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 4px;
+  border-radius: 10px;
+  border: 1px solid #e4e1da;
+  box-shadow: 0 2px 0 #e4e1da;
+  background: #ffffff;
+  color: #1f1d1a;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.cc-card.is-found {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.cc-card.is-found.is-blue {
+  background: var(--cc-blue);
+  color: #ffffff;
+}
+
+.cc-card.is-found.is-orange {
+  background: var(--cc-orange);
+  color: #ffffff;
+}
+
+.cc-card.is-found.is-neutral {
+  background: var(--cc-neutral);
+  color: var(--cc-neutral-ink);
+}
+
+.cc-card.is-found.is-trap {
+  background: var(--cc-trap);
+  color: #ffffff;
+}
+
+/* ---- Lobby: preview ---- */
+.lobby-view .cc-preview {
+  height: auto;
+  min-height: 170px;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+.cc-preview-clue {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 14px;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+  font-size: 12px;
+  color: #5c5850;
+}
+
+.cc-preview-clue b {
+  font-family: "Bricolage Grotesque", system-ui, sans-serif;
+  font-size: 18px;
+  font-weight: 800;
+  color: var(--cc-blue);
+}
+
+.cc-preview-count {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 9px;
+  background: var(--cc-blue-soft);
+  color: var(--cc-blue-ink);
+  font-weight: 800;
+  font-size: 14px;
+}
+
+.cc-preview-board {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  width: 100%;
+  max-width: 300px;
+}
+
+/* ---- Lobby: teams ---- */
+.cc-link-btn {
+  padding: 6px 0;
+  border: none;
+  background: none;
+  color: var(--cc-blue-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cc-teams {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.cc-team {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 18px;
+  border: 1px solid #eceae5;
+  background: #ffffff;
+  min-width: 0;
+}
+
+.cc-team.is-mine.is-blue {
+  border: 2px solid var(--cc-blue);
+}
+
+.cc-team.is-mine.is-orange {
+  border: 2px solid var(--cc-orange);
+}
+
+.cc-team-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.cc-team-name {
+  font-weight: 700;
+  font-size: 15px;
+}
+
+.is-blue .cc-team-name,
+.is-blue .cc-role {
+  color: var(--cc-blue-ink);
+}
+
+.is-orange .cc-team-name,
+.is-orange .cc-role {
+  color: var(--cc-orange-ink);
+}
+
+.cc-team-count {
+  font-size: 13px;
+  font-weight: 600;
+  color: #5c5850;
+}
+
+.cc-team-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cc-member {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.cc-member.is-left {
+  opacity: 0.55;
+}
+
+.lobby-view .cc-avatar {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  font-size: 15px;
+}
+
+.cc-member-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cc-member-name {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.cc-member-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.cc-role {
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* The shared phone layout pins the badge to a player tile's corner; here
+   it sits in line, after the role. */
+.lobby-view .cc-member-tags .lobby-host-badge {
+  position: static;
+  padding: 1px 7px;
+  font-size: 10px;
+}
+
+.cc-team-empty,
+.cc-team-note {
+  margin: 0;
+  font-size: 13px;
+  color: #5c5850;
+}
+
+.cc-team-note {
+  margin-top: auto;
+  text-align: center;
+  padding: 10px 0 2px;
+}
+
+/* One line even in the narrow desktop sidebar. */
+.cc-team-btn {
+  margin-top: auto;
+  min-height: 44px;
+  padding: 0 6px;
+  white-space: nowrap;
+  border-radius: 14px;
+  border: 1px solid #e4e1da;
+  background: #faf9f7;
+  color: #5c5850;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.is-blue .cc-team-btn.is-join {
+  border: 2px solid var(--cc-blue);
+  background: #ffffff;
+  color: var(--cc-blue-ink);
+  font-weight: 700;
+}
+
+.is-orange .cc-team-btn.is-join {
+  border: 2px solid var(--cc-orange);
+  background: #ffffff;
+  color: var(--cc-orange-ink);
+  font-weight: 700;
+}

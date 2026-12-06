@@ -1,0 +1,353 @@
+@import url("https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap");
+
+:root {
+  --blue: #067bc2;
+  --light-blue: #84bcda;
+  --cream: #f0eee6;
+  --coral: #d56062;
+  --ink: rgba(0, 0, 0, 0.85);
+  --ink-soft: rgba(0, 0, 0, 0.6);
+  --ink-faint: rgba(0, 0, 0, 0.4);
+}
+
+.lobby-view {
+  margin: -2rem calc(50% - 50vw) 0;
+  background: var(--cream);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, sans-serif;
+  padding-bottom: 32px;
+}
+
+.lobby-code-chip {
+  cursor: pointer;
+  border: none;
+  font-size: 15px;
+  letter-spacing: 4px;
+}
+
+.lobby-panel {
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 16px;
+  padding: 20px;
+  box-sizing: border-box;
+  margin-bottom: 24px;
+}
+
+.lobby-panel h3 {
+  margin: 0 0 14px;
+  font-family: "Fredoka", system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.lobby-intro-tabs {
+  display: flex;
+  background: var(--cream);
+  border-radius: 999px;
+  padding: 4px;
+  gap: 2px;
+  margin-bottom: 16px;
+}
+
+.lobby-intro-tabs button {
+  flex: 1;
+  border: none;
+  background: transparent;
+  padding: 8px 0;
+  border-radius: 999px;
+  font-family: "Fredoka", system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.lobby-intro-tabs button.is-active {
+  background: #ffffff;
+  color: var(--blue);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+/* Both panes share one grid cell on mobile, with the inactive one only
+   made invisible (not removed), so the card is always as tall as the
+   taller pane and switching tabs never shifts the layout below it. */
+.lobby-intro-panes {
+  display: grid;
+}
+
+.lobby-intro-pane {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+
+.lobby-intro-pane.is-active {
+  visibility: visible;
+}
+
+@media (min-width: 721px) {
+  .lobby-intro-tabs {
+    display: none;
+  }
+
+  .lobby-intro-panes {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+
+  .lobby-intro-pane {
+    grid-area: auto;
+    visibility: visible;
+  }
+}
+
+/* The Preview pane: a small slice of a board mid-game. */
+.lobby-preview-stage {
+  position: relative;
+  height: 170px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--cream);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lobby-howto-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lobby-howto-list li {
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+.lobby-player-list {
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.lobby-player-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--cream);
+  border-radius: 12px;
+  padding: 8px 12px;
+  box-sizing: border-box;
+}
+
+/* Background is set inline per player (a stable color for the whole
+   game) — the light-blue default only shows before that's known. */
+.lobby-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: var(--light-blue);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Fredoka", system-ui, sans-serif;
+  font-weight: 600;
+  font-size: 13px;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.lobby-player-name {
+  font-family: "Fredoka", system-ui, sans-serif;
+  font-size: 14px;
+  letter-spacing: 0.5px;
+  color: var(--ink);
+  flex: 1;
+  min-width: 0;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lobby-host-badge {
+  background: var(--coral);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.lobby-ready-tag {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--blue);
+  font-size: 12px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.lobby-action-btn {
+  width: 100%;
+  height: 50px;
+  box-sizing: border-box;
+  padding: 0;
+  border: none;
+  cursor: pointer;
+  border-radius: 13px;
+  background: var(--blue);
+  color: #ffffff;
+  font-family: "Fredoka", system-ui, sans-serif;
+  font-size: 16px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lobby-action-btn.is-ready {
+  background: var(--light-blue);
+}
+
+.lobby-action-btn:disabled {
+  background: var(--ink-faint);
+  cursor: not-allowed;
+}
+
+.lobby-waiting {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ink-faint);
+  text-align: center;
+}
+
+.lobby-hint {
+  margin: 10px 0 0;
+  font-size: 12.5px;
+  color: var(--ink-faint);
+  text-align: center;
+}
+
+.lobby-settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lobby-settings-label {
+  font-family: "Fredoka", system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.lobby-settings-summary {
+  margin: -8px 0 24px;
+  font-size: 12.5px;
+  color: var(--ink-faint);
+  text-align: center;
+}
+
+.lobby-dropdown {
+  position: relative;
+}
+
+.lobby-dropdown-chip {
+  width: 120px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--cream);
+  border: none;
+  border-radius: 999px;
+  padding: 9px 14px;
+  font-family: "Fredoka", system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.lobby-dropdown-chip span {
+  flex: 1;
+  text-align: center;
+}
+
+.lobby-dropdown-chip svg {
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+
+.lobby-dropdown-chip.is-open svg {
+  transform: rotate(180deg);
+}
+
+.lobby-dropdown-popover {
+  position: absolute;
+  right: 0;
+  margin-top: 6px;
+  background: #ffffff;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 14px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
+  padding: 6px;
+  min-width: 150px;
+  max-height: 260px;
+  overflow-y: auto;
+  z-index: 5;
+}
+
+.lobby-dropdown-option {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: none;
+  padding: 9px 12px;
+  border-radius: 9px;
+  font-family: "Fredoka", system-ui, sans-serif;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.lobby-dropdown-option:hover {
+  background: var(--cream);
+}
+
+.lobby-dropdown-option.is-selected {
+  color: var(--blue);
+  background: rgba(6, 123, 194, 0.08);
+}
+
+.lobby-dropdown-divider {
+  height: 1px;
+  background: rgba(0, 0, 0, 0.08);
+  margin: 4px 6px;
+}
+
+.lobby-dropdown-option.is-untimed {
+  color: var(--coral);
+}
+
+.lobby-dropdown-option.is-untimed.is-selected {
+  color: var(--coral);
+  background: rgba(213, 96, 98, 0.1);
+}

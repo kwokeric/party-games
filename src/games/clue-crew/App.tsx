@@ -1,0 +1,72 @@
+import { useState } from "react";
+import { PlayView, PlayTopbar } from "../../shared/Play";
+import { useGameConnection } from "../../shared/useGameConnection";
+import { useHostSettings } from "../../shared/useHostSettings";
+import { LobbyView } from "./LobbyView";
+import { DEFAULT_TURN_DURATION_MS, MAX_PLAYERS, MIN_PLAYERS } from "./rules";
+import type { Game, Room, ServerMessage, Settings } from "./types";
+
+const INITIAL_ROOM: Room = {
+  phase: "lobby",
+  minPlayers: MIN_PLAYERS,
+  maxPlayers: MAX_PLAYERS,
+  settings: { turnDurationMs: DEFAULT_TURN_DURATION_MS, wordList: "everyday" },
+  wordLists: [],
+  clueGivers: { blue: null, orange: null },
+  startProblem: null,
+  players: [],
+};
+
+export function App() {
+  const [myId, setMyId] = useState<string | null>(null);
+  const [room, setRoom] = useState<Room>(INITIAL_ROOM);
+  const [game, setGame] = useState<Game | null>(null);
+  const hostSettings = useHostSettings<Settings>(INITIAL_ROOM.settings);
+
+  const connection = useGameConnection<ServerMessage>("clue-crew", (message) => {
+    switch (message.type) {
+      case "you":
+        setMyId(message.id);
+        break;
+      case "players": {
+        const { type: _, ...next } = message;
+        setRoom(next);
+        hostSettings.fromServer(next.settings);
+        if (next.phase === "lobby") setGame(null);
+        break;
+      }
+      case "game": {
+        const { type: _, ...next } = message;
+        setGame(next);
+        break;
+      }
+    }
+  });
+
+  const { send } = connection;
+
+  // The host's own changes show right away; the server echoes them to everyone.
+  function changeSettings(patch: Partial<Settings>) {
+    const next = { ...hostSettings.settings, ...patch };
+    hostSettings.change(next);
+    send({ type: "settings", ...next });
+  }
+
+  if (room.phase !== "lobby" && game) {
+    // The game screens come next; until then, a placeholder.
+    return (
+      <PlayView>
+        <PlayTopbar title="Clue Crew" subtitle="Game in progress" room={connection.room} />
+      </PlayView>
+    );
+  }
+  return (
+    <LobbyView
+      code={connection.room}
+      room={{ ...room, settings: hostSettings.settings }}
+      myId={myId}
+      send={send}
+      changeSettings={changeSettings}
+    />
+  );
+}

@@ -124,9 +124,7 @@ export default class ClueCrew extends GameServer<Player> {
     wordList: WORD_LISTS[0].id,
   };
 
-  // Who each team chose as clue-giver in the lobby. Only a preference:
-  // clueGiverOf() falls back to the earliest teammate when the pick has
-  // left the team.
+  // Each team's clue-giver in the lobby (kept settled by settleClueGivers).
   clueGiverPicks: Record<Team, string | null> = { blue: null, orange: null };
 
   // The game in progress (or just finished).
@@ -260,10 +258,20 @@ export default class ClueCrew extends GameServer<Player> {
    */
   clueGiverOf(team: Team): string | null {
     if (this.phase !== "lobby") return this.gameClueGivers[team];
-    const members = this.teamMembers(team);
-    const pick = this.clueGiverPicks[team];
-    if (pick && members.some((p) => p.id === pick)) return pick;
-    return members[0]?.id ?? null;
+    this.settleClueGivers();
+    return this.clueGiverPicks[team];
+  }
+
+  // Each team keeps its clue-giver while they're on it, so someone joining
+  // never takes the role. When the clue-giver leaves (or the team had none),
+  // it goes to the teammate who joined the room earliest.
+  settleClueGivers() {
+    for (const team of TEAMS) {
+      const members = this.teamMembers(team);
+      if (!members.some((p) => p.id === this.clueGiverPicks[team])) {
+        this.clueGiverPicks[team] = members[0]?.id ?? null;
+      }
+    }
   }
 
   isClueGiver(player: Player) {
