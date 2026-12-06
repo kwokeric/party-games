@@ -1,0 +1,55 @@
+{
+  "lists": [
+    {
+      "id": "everyday",
+      "name": "Everyday",
+      "words": [
+        "Anchor", "Apple", "Arrow", "Badge", "Bakery", "Balloon", "Bamboo", "Bandage", "Bank", "Barrel",
+        "Basket", "Battery", "Beach", "Bell", "Belt", "Bicycle", "Blanket", "Boat", "Bone", "Book",
+        "Boot", "Bottle", "Bowl", "Box", "Brain", "Bread", "Brick", "Bridge", "Broom", "Brush",
+        "Bubble", "Bucket", "Butter", "Button", "Cabin", "Cable", "Cactus", "Cake", "Camera", "Camp",
+        "Candle", "Cannon", "Canvas", "Card", "Carpet", "Castle", "Chain", "Chair", "Chalk", "Cheese",
+        "Cherry", "Chess", "Chimney", "Circus", "Clock", "Cloud", "Coach", "Coat", "Coffee", "Coin",
+        "Comet", "Compass", "Cookie", "Copper", "Cotton", "Crown", "Crystal", "Cup", "Curtain", "Cushion",
+        "Dance", "Desert", "Diamond", "Doctor", "Dragon", "Drum", "Engine", "Envelope", "Fan", "Feather",
+        "Fence", "Field", "Film", "Fire", "Flag", "Flute", "Fog", "Fork", "Fountain", "Frame",
+        "Garden", "Ghost", "Giant", "Glass", "Glove", "Glue", "Gold", "Guitar", "Hammer", "Harbor",
+        "Hat", "Helmet", "Hero", "Honey", "Hook", "Horn", "Hotel", "Ice", "Island", "Jacket",
+        "Jam", "Jar", "Jewel", "Juice", "Jungle", "Kettle", "Key", "King", "Kitchen", "Kite",
+        "Knife", "Knight", "Ladder", "Lamp", "Laser", "Lemon", "Letter", "Library", "Lock", "Magnet",
+        "Map", "Marble", "Market", "Mask", "Medal", "Mirror", "Moon", "Motor", "Mountain", "Museum",
+        "Nail", "Needle", "Net", "Night", "Note", "Ocean", "Office", "Olive", "Orbit", "Oven",
+        "Paint", "Palace", "Pan", "Paper", "Parade", "Park", "Party", "Pearl", "Pencil", "Pepper",
+        "Piano", "Pillow", "Pilot", "Pipe", "Pirate", "Pizza", "Planet", "Plate", "Pocket", "Police",
+        "Pool", "Post", "Potato", "Prison", "Puzzle", "Pyramid", "Queen", "Radio", "Rain", "Ring",
+        "River", "Robot", "Rocket", "Roof", "Rope", "Ruler", "Saddle", "Sail", "Salt", "Sand",
+        "Satellite", "Saw", "Scarf", "School", "Shadow", "Shark", "Sheet", "Shell", "Shield", "Ship",
+        "Shoe", "Silver", "Siren", "Skate", "Sock", "Soap", "Soup", "Space", "Spider", "Spoon",
+        "Spring", "Square", "Stage", "Stamp", "Statue", "Stone", "Storm", "Stove", "Sugar", "Suit",
+        "Swing", "Sword", "Table", "Tank", "Tape", "Teacher", "Temple", "Tent", "Theater", "Thread",
+        "Throne", "Ticket", "Tiger", "Toast", "Tooth", "Torch", "Tower", "Toy", "Track", "Train",
+        "Treasure", "Truck", "Trumpet", "Tunnel", "Umbrella", "Vase", "Violin", "Wagon", "Wall", "Wallet",
+        "Watch", "Wave", "Whale", "Wheel", "Whistle", "Window", "Wing", "Wizard", "Yarn", "Zipper"
+      ]
+    },
+    {
+      "id": "nature",
+      "name": "Animals & nature",
+      "words": [
+        "Acorn", "Alligator", "Ant", "Avalanche", "Badger", "Bat", "Beaver", "Bee", "Beetle", "Berry",
+        "Bison", "Blossom", "Boulder", "Buffalo", "Butterfly", "Camel", "Canyon", "Cave", "Cheetah", "Clover",
+        "Coral", "Cougar", "Crab", "Crane", "Crow", "Daisy", "Deer", "Dolphin", "Donkey", "Dove",
+        "Duck", "Eagle", "Eel", "Elephant", "Falcon", "Fern", "Flamingo", "Forest", "Fox", "Frog",
+        "Geyser", "Giraffe", "Glacier", "Goat", "Goose", "Gorilla", "Grape", "Grass", "Hawk", "Hedgehog",
+        "Hippo", "Horse", "Iceberg", "Iguana", "Ivy", "Jaguar", "Jellyfish", "Kangaroo", "Koala", "Lagoon",
+        "Lake", "Lava", "Leaf", "Leopard", "Lily", "Lion", "Lizard", "Llama", "Lobster", "Maple",
+        "Meadow", "Mole", "Moose", "Moss", "Moth", "Mouse", "Mushroom", "Oak", "Octopus", "Orchid",
+        "Ostrich", "Otter", "Owl", "Panda", "Parrot", "Peach", "Peacock", "Pebble", "Pelican", "Penguin",
+        "Pine", "Pony", "Poppy", "Puffin", "Rabbit", "Raccoon", "Rainbow", "Raven", "Reef", "Rhino",
+        "Rose", "Salmon", "Seal", "Seed", "Sloth", "Snail", "Snake", "Sparrow", "Squid", "Squirrel",
+        "Starfish", "Stork", "Swamp", "Swan", "Thorn", "Thunder", "Tornado", "Tulip", "Turtle", "Valley",
+        "Volcano", "Walrus", "Wasp", "Waterfall", "Willow", "Wolf", "Worm", "Zebra"
+      ]
+    }
+  ]
+}
