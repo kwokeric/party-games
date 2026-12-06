@@ -120,7 +120,7 @@ function forms(word: string) {
  * the board, singular or plural (SHARKS for SHARK). Words that only share
  * letters are fine (AIR with CHAIR on the board).
  */
-export function clueProblem(clue: string, board: readonly Card[], found: ReadonlySet<number>): string | null {
+export function clueProblem(clue: string, board: readonly { word: string }[], found: ReadonlySet<number>): string | null {
   const word = clue.trim().toUpperCase();
   if (!word) return "Type a clue.";
   if (word.length > MAX_CLUE_LENGTH) return `Keep it under ${MAX_CLUE_LENGTH + 1} letters.`;

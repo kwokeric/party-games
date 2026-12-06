@@ -2,8 +2,10 @@ import { useState } from "react";
 import { PlayView, PlayTopbar } from "../../shared/Play";
 import { useGameConnection } from "../../shared/useGameConnection";
 import { useHostSettings } from "../../shared/useHostSettings";
+import { ClueGiverView } from "./ClueGiverView";
 import { LobbyView } from "./LobbyView";
-import { DEFAULT_TURN_DURATION_MS, MAX_PLAYERS, MIN_PLAYERS } from "./rules";
+import type { Table } from "./parts";
+import { DEFAULT_TURN_DURATION_MS, MAX_PLAYERS, MIN_PLAYERS, TEAMS } from "./rules";
 import type { Game, Room, ServerMessage, Settings } from "./types";
 
 const INITIAL_ROOM: Room = {
@@ -53,7 +55,22 @@ export function App() {
   }
 
   if (room.phase !== "lobby" && game) {
-    // The game screens come next; until then, a placeholder.
+    const table: Table = {
+      room: connection.room,
+      myId,
+      me: room.players.find((p) => p.id === myId),
+      players: room.players,
+      clueGivers: room.clueGivers,
+      nameOf: (id) => room.players.find((p) => p.id === id)?.name ?? "Someone",
+      send,
+    };
+    const myClueTeam = TEAMS.find((team) => myId !== null && room.clueGivers[team] === myId);
+    if (myClueTeam && game.phase !== "over") {
+      // A new key each step, so a half-typed clue never carries over.
+      const step = `${game.currentTeam}|${game.phase}|${game.clueHistory.length}`;
+      return <ClueGiverView key={step} table={table} connection={connection} game={game} team={myClueTeam} />;
+    }
+    // The guessers' and game-over screens come next; until then, a placeholder.
     return (
       <PlayView>
         <PlayTopbar title="Clue Crew" subtitle="Game in progress" room={connection.room} />
