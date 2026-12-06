@@ -6,8 +6,9 @@ import SecretHitler from "./games/secret-hitler";
 import Telestrations from "./games/telestrations";
 import HuesAndClues from "./games/hues-and-clues";
 import Imposter from "./games/imposter";
+import ClueCrew from "./games/clue-crew";
 
-export { Lobby, GuessTheSize, MatchTheColor, SecretHitler, Telestrations, HuesAndClues, Imposter };
+export { Lobby, GuessTheSize, MatchTheColor, SecretHitler, Telestrations, HuesAndClues, Imposter, ClueCrew };
 
 // Requests for files under public/ are served directly as static assets
 // (configured via wrangler.jsonc `assets`) and never reach this handler.

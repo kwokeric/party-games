@@ -18,7 +18,8 @@
       { "name": "SecretHitler", "class_name": "SecretHitler" },
       { "name": "Telestrations", "class_name": "Telestrations" },
       { "name": "HuesAndClues", "class_name": "HuesAndClues" },
-      { "name": "Imposter", "class_name": "Imposter" }
+      { "name": "Imposter", "class_name": "Imposter" },
+      { "name": "ClueCrew", "class_name": "ClueCrew" }
     ]
   },
   "migrations": [
@@ -45,6 +46,10 @@
     {
       "tag": "v6",
       "new_sqlite_classes": ["Imposter"]
+    },
+    {
+      "tag": "v7",
+      "new_sqlite_classes": ["ClueCrew"]
     }
   ]
 }
