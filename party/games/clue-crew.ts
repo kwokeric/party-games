@@ -3,14 +3,24 @@ import { GameServer } from "../game-server";
 import words from "../../src/games/clue-crew/words.json";
 import {
   DEFAULT_TURN_DURATION_MS,
+  MAX_CLUE_COUNT,
   MAX_PLAYERS,
   MAX_TURN_DURATION_MS,
+  MIN_CLUE_COUNT,
   MIN_PLAYERS,
   MIN_TEAM_SIZE,
   MIN_TURN_DURATION_MS,
   TEAMS,
   TURN_DURATION_STEP_MS,
+  clueProblem,
+  dealBoard,
+  guessOutcome,
+  guessesAllowed,
+  otherTeam,
   shuffle,
+  winner,
+  wordsLeft,
+  type Card,
   type Team,
 } from "../../src/games/clue-crew/rules";
 
@@ -22,8 +32,24 @@ import {
 // teammate can take the role over; if the clue-giver leaves the team, it
 // passes to whoever on the team joined earliest. The host sets the turn
 // timer and word list, and can shuffle the teams.
+//
+// The game: teams take turns. Each turn the team's clue-giver gives a clue
+// ("clue" phase), then the rest of the team guesses ("guessing"): any of
+// them can suggest cards (everyone sees the suggestions) and any of them can
+// confirm a guess. A team gets the clue's number plus one guesses; a
+// neutral card or the other team's card ends the turn, and the trap ends
+// the game. Clue-givers are fixed when the game starts.
+//
+// Secrecy: which team a card belongs to is only sent to the two
+// clue-givers while the game is on; everyone else learns a card's kind
+// when it's found, and the whole board once the game is over.
 
-type Phase = "lobby";
+type Phase = "lobby" | "clue" | "guessing" | "over";
+
+// With no time limit, a step whose players have all gone (the clue-giver,
+// or every guesser on the team) is skipped after this long, so a dead
+// phone can't stall the game forever.
+const ABSENT_GRACE_MS = 60_000;
 
 type WordList = { id: string; name: string; words: string[] };
 const WORD_LISTS = words.lists as WordList[];
@@ -48,6 +74,15 @@ type Player = {
   team: Team;
 };
 
+type Clue = { team: Team; word: string; count: number; by: string };
+
+type Pick = {
+  index: number;
+  by: string;
+  team: Team;
+  outcome: "correct" | "neutral" | "opponent" | "trap";
+};
+
 function validDuration(value: unknown): value is number | null {
   if (value === null) return true;
   return (
@@ -59,7 +94,26 @@ function validDuration(value: unknown): value is number | null {
 }
 
 export default class ClueCrew extends GameServer<Player> {
-  persistKeys = ["players", "phase", "settings", "clueGiverPicks"];
+  persistKeys = [
+    "players",
+    "phase",
+    "settings",
+    "clueGiverPicks",
+    "gameClueGivers",
+    "board",
+    "found",
+    "firstTeam",
+    "currentTeam",
+    "clue",
+    "clueHistory",
+    "guessesLeft",
+    "guessesMade",
+    "suggestions",
+    "lastPick",
+    "trapPickedBy",
+    "winningTeam",
+    "roundEndsAt",
+  ];
 
   players = new Map<string, Player>();
   connIndex = new Map<string, string>();
@@ -70,9 +124,28 @@ export default class ClueCrew extends GameServer<Player> {
     wordList: WORD_LISTS[0].id,
   };
 
-  // Who each team chose as clue-giver. Only a preference: clueGiverOf()
-  // falls back to the earliest teammate when the pick has left the team.
+  // Who each team chose as clue-giver in the lobby. Only a preference:
+  // clueGiverOf() falls back to the earliest teammate when the pick has
+  // left the team.
   clueGiverPicks: Record<Team, string | null> = { blue: null, orange: null };
+
+  // The game in progress (or just finished).
+  gameClueGivers: Record<Team, string | null> = { blue: null, orange: null };
+  board: Card[] = [];
+  found = new Set<number>();
+  firstTeam: Team = "blue";
+  currentTeam: Team = "blue";
+  clue: Clue | null = null;
+  clueHistory: Clue[] = [];
+  guessesLeft = 0;
+  guessesMade = 0;
+  // Each guesser's suggested card this turn, by player id.
+  suggestions = new Map<string, number>();
+  lastPick: Pick | null = null;
+  trapPickedBy: Team | null = null;
+  winningTeam: Team | null = null;
+  // The current step's deadline, or 0 with no time limit.
+  roundEndsAt = 0;
 
   onConnect(connection: Connection, ctx: ConnectionContext) {
     const url = new URL(ctx.request.url);
@@ -84,6 +157,7 @@ export default class ClueCrew extends GameServer<Player> {
       existing.connectionId = connection.id;
       existing.connected = true;
     } else {
+      // Someone joining mid-game goes on the smaller team as a guesser.
       const isHost = url.searchParams.get("host") === "1" && !this.hasHost();
       this.players.set(pid, {
         id: pid,
@@ -97,7 +171,8 @@ export default class ClueCrew extends GameServer<Player> {
     this.connIndex.set(connection.id, pid);
 
     connection.send(JSON.stringify({ type: "you", id: pid }));
-    this.broadcastPlayers();
+    this.broadcastState();
+    return this.armAbsentAlarm();
   }
 
   playerFor(connection: Connection): Player | undefined {
@@ -117,26 +192,48 @@ export default class ClueCrew extends GameServer<Player> {
     player.connectionId = null;
     player.connected = false;
     if (this.phase === "lobby") this.removeFromLobbyLater(pid);
-    this.broadcastPlayers();
+    this.broadcastState();
+    return this.armAbsentAlarm();
   }
 
   onMessage(connection: Connection, message: WSMessage) {
     if (typeof message !== "string") return;
-    let data: { type?: string; team?: unknown; turnDurationMs?: unknown; wordList?: unknown };
+    let data: {
+      type?: string;
+      team?: unknown;
+      turnDurationMs?: unknown;
+      wordList?: unknown;
+      word?: unknown;
+      count?: unknown;
+      index?: unknown;
+    };
     try {
       data = JSON.parse(message);
     } catch {
       return;
     }
 
-    if (data.type === "join-team") {
-      this.joinTeam(connection, data.team);
-    } else if (data.type === "be-clue-giver") {
-      this.beClueGiver(connection);
-    } else if (data.type === "shuffle-teams") {
-      this.shuffleTeams(connection);
-    } else if (data.type === "settings") {
-      this.updateSettings(connection, data);
+    switch (data.type) {
+      case "join-team":
+        return this.joinTeam(connection, data.team);
+      case "be-clue-giver":
+        return this.beClueGiver(connection);
+      case "shuffle-teams":
+        return this.shuffleTeams(connection);
+      case "settings":
+        return this.updateSettings(connection, data);
+      case "start":
+        return this.start(connection);
+      case "give-clue":
+        return this.giveClue(connection, data.word, data.count);
+      case "suggest":
+        return this.suggest(connection, data.index);
+      case "guess":
+        return this.guess(connection, data.index);
+      case "end-turn":
+        return this.endTurnByGuesser(connection);
+      case "back-to-lobby":
+        return this.backToLobby(connection);
     }
   }
 
@@ -156,13 +253,29 @@ export default class ClueCrew extends GameServer<Player> {
     return this.teamMembers("orange").length < this.teamMembers("blue").length ? "orange" : "blue";
   }
 
-  /** The team's clue-giver: their pick if still on the team, else the earliest member. */
+  /**
+   * The team's clue-giver. During a game, whoever it was at the start.
+   * In the lobby, the team's pick if still on the team, else the earliest
+   * member.
+   */
   clueGiverOf(team: Team): string | null {
+    if (this.phase !== "lobby") return this.gameClueGivers[team];
     const members = this.teamMembers(team);
     const pick = this.clueGiverPicks[team];
     if (pick && members.some((p) => p.id === pick)) return pick;
     return members[0]?.id ?? null;
   }
+
+  isClueGiver(player: Player) {
+    return this.phase !== "lobby" && this.gameClueGivers[player.team] === player.id;
+  }
+
+  /** A player on the team whose turn it is, who isn't its clue-giver. */
+  isActiveGuesser(player: Player | undefined): player is Player {
+    return Boolean(player && player.team === this.currentTeam && !this.isClueGiver(player));
+  }
+
+  // ---- Lobby ----------------------------------------------------------
 
   joinTeam(connection: Connection, team: unknown) {
     const player = this.playerFor(connection);
@@ -172,14 +285,14 @@ export default class ClueCrew extends GameServer<Player> {
     // coming back later doesn't quietly take it from whoever has it now.
     if (this.clueGiverPicks[player.team] === player.id) this.clueGiverPicks[player.team] = null;
     player.team = team as Team;
-    this.broadcastPlayers();
+    this.broadcastState();
   }
 
   beClueGiver(connection: Connection) {
     const player = this.playerFor(connection);
     if (!player || this.phase !== "lobby") return;
     this.clueGiverPicks[player.team] = player.id;
-    this.broadcastPlayers();
+    this.broadcastState();
   }
 
   // Splits everyone into two teams as even as possible (the odd player out
@@ -191,13 +304,13 @@ export default class ClueCrew extends GameServer<Player> {
     const firstTeam: Team = Math.random() < 0.5 ? "blue" : "orange";
     const half = Math.ceil(order.length / 2);
     order.forEach((p, i) => {
-      p.team = i < half ? firstTeam : firstTeam === "blue" ? "orange" : "blue";
+      p.team = i < half ? firstTeam : otherTeam(firstTeam);
     });
     for (const team of TEAMS) {
       const members = this.teamMembers(team);
       this.clueGiverPicks[team] = members.length ? members[Math.floor(Math.random() * members.length)].id : null;
     }
-    this.broadcastPlayers();
+    this.broadcastState();
   }
 
   // Host only, lobby only; each field is checked on its own, so a bad
@@ -211,7 +324,7 @@ export default class ClueCrew extends GameServer<Player> {
     if (typeof next.wordList === "string" && WORD_LISTS.some((l) => l.id === next.wordList)) {
       this.settings.wordList = next.wordList;
     }
-    this.broadcastPlayers();
+    this.broadcastState();
   }
 
   /**
@@ -229,6 +342,192 @@ export default class ClueCrew extends GameServer<Player> {
     return null;
   }
 
+  // Anyone still away when a game starts or ends doesn't carry over.
+  dropDisconnected() {
+    for (const [id, p] of this.players) {
+      if (!p.connected) this.players.delete(id);
+    }
+  }
+
+  // ---- The game ---------------------------------------------------------
+
+  async start(connection: Connection) {
+    const host = this.playerFor(connection);
+    if (!host?.isHost || this.phase !== "lobby" || this.startProblem()) return;
+    this.dropDisconnected();
+
+    const list = WORD_LISTS.find((l) => l.id === this.settings.wordList) ?? WORD_LISTS[0];
+    this.firstTeam = Math.random() < 0.5 ? "blue" : "orange";
+    this.board = dealBoard(list.words, this.firstTeam);
+    this.found = new Set();
+    this.gameClueGivers = { blue: this.clueGiverOf("blue"), orange: this.clueGiverOf("orange") };
+    this.clueHistory = [];
+    this.lastPick = null;
+    this.trapPickedBy = null;
+    this.winningTeam = null;
+    await this.beginClue(this.firstTeam);
+  }
+
+  // The start of a team's turn: their clue-giver's clue step.
+  async beginClue(team: Team) {
+    this.phase = "clue";
+    this.currentTeam = team;
+    this.clue = null;
+    this.guessesLeft = 0;
+    this.guessesMade = 0;
+    this.suggestions = new Map();
+    await this.startStepTimer();
+    this.broadcastState();
+  }
+
+  async giveClue(connection: Connection, word: unknown, count: unknown) {
+    const player = this.playerFor(connection);
+    if (!player || this.phase !== "clue") return;
+    if (this.gameClueGivers[this.currentTeam] !== player.id) return;
+    if (typeof word !== "string" || clueProblem(word, this.board, this.found)) return;
+    if (typeof count !== "number" || !Number.isInteger(count) || count < MIN_CLUE_COUNT || count > MAX_CLUE_COUNT) return;
+
+    this.clue = { team: this.currentTeam, word: word.trim().toUpperCase(), count, by: player.id };
+    this.clueHistory.push(this.clue);
+    this.phase = "guessing";
+    this.guessesLeft = guessesAllowed(count);
+    this.guessesMade = 0;
+    this.suggestions = new Map();
+    await this.startStepTimer();
+    this.broadcastState();
+  }
+
+  // A guesser points at a card for their team to see; null (or the same
+  // card again) takes it back.
+  suggest(connection: Connection, index: unknown) {
+    const player = this.playerFor(connection);
+    if (this.phase !== "guessing" || !this.isActiveGuesser(player)) return;
+    if (index === null || index === this.suggestions.get(player.id)) {
+      this.suggestions.delete(player.id);
+    } else if (this.isFaceDown(index)) {
+      this.suggestions.set(player.id, index);
+    } else {
+      return;
+    }
+    this.broadcastState();
+  }
+
+  isFaceDown(index: unknown): index is number {
+    return typeof index === "number" && Number.isInteger(index) && index >= 0 && index < this.board.length && !this.found.has(index);
+  }
+
+  async guess(connection: Connection, index: unknown) {
+    const player = this.playerFor(connection);
+    if (this.phase !== "guessing" || !this.isActiveGuesser(player) || !this.isFaceDown(index)) return;
+
+    const team = this.currentTeam;
+    const outcome = guessOutcome(this.board[index].kind, team);
+    this.found.add(index);
+    this.lastPick = { index, by: player.id, team, outcome };
+    this.guessesMade += 1;
+    this.guessesLeft -= 1;
+    // Nobody can suggest a card that's face up now.
+    for (const [id, suggested] of this.suggestions) {
+      if (suggested === index) this.suggestions.delete(id);
+    }
+
+    if (outcome === "trap") this.trapPickedBy = team;
+    const won = winner(this.board, this.found, this.trapPickedBy);
+    if (won) return this.finish(won);
+    if (outcome !== "correct" || this.guessesLeft <= 0) return this.beginClue(otherTeam(team));
+    this.broadcastState();
+  }
+
+  // A team has to make at least one guess before passing.
+  async endTurnByGuesser(connection: Connection) {
+    const player = this.playerFor(connection);
+    if (this.phase !== "guessing" || !this.isActiveGuesser(player) || this.guessesMade === 0) return;
+    await this.beginClue(otherTeam(this.currentTeam));
+  }
+
+  async finish(team: Team) {
+    this.phase = "over";
+    this.winningTeam = team;
+    this.suggestions = new Map();
+    this.roundEndsAt = 0;
+    await this.ctx.storage.deleteAlarm();
+    this.broadcastState();
+  }
+
+  // The host can end a game early, or go back after one; teams stay as
+  // they are (anyone who never came back leaves).
+  async backToLobby(connection: Connection) {
+    const host = this.playerFor(connection);
+    if (!host?.isHost || this.phase === "lobby") return;
+    // The game's clue-givers stay picked for the next game.
+    this.clueGiverPicks = { ...this.gameClueGivers };
+    this.phase = "lobby";
+    this.dropDisconnected();
+    this.board = [];
+    this.found = new Set();
+    this.clue = null;
+    this.clueHistory = [];
+    this.suggestions = new Map();
+    this.lastPick = null;
+    this.trapPickedBy = null;
+    this.winningTeam = null;
+    this.roundEndsAt = 0;
+    await this.ctx.storage.deleteAlarm();
+    this.broadcastState();
+  }
+
+  // ---- Timers -------------------------------------------------------------
+
+  // Each step (clue, then guessing) gets the full time limit, if there is one.
+  async startStepTimer() {
+    if (this.settings.turnDurationMs) {
+      this.roundEndsAt = Date.now() + this.settings.turnDurationMs;
+      await this.ctx.storage.setAlarm(this.roundEndsAt);
+    } else {
+      this.roundEndsAt = 0;
+      await this.armAbsentAlarm();
+    }
+  }
+
+  /** Whether everyone who could act on the current step is disconnected. */
+  stepIsAbandoned() {
+    if (this.phase === "clue") {
+      return !this.players.get(this.gameClueGivers[this.currentTeam] ?? "")?.connected;
+    }
+    if (this.phase === "guessing") {
+      return !this.teamMembers(this.currentTeam).some((p) => p.connected && !this.isClueGiver(p));
+    }
+    return false;
+  }
+
+  // With no time limit, a hidden alarm skips a step nobody is left to play
+  // (see ABSENT_GRACE_MS). Re-checked whenever someone connects or leaves.
+  async armAbsentAlarm() {
+    if (this.roundEndsAt || (this.phase !== "clue" && this.phase !== "guessing")) return;
+    if (this.stepIsAbandoned()) {
+      await this.ctx.storage.setAlarm(Date.now() + ABSENT_GRACE_MS);
+    } else {
+      await this.ctx.storage.deleteAlarm();
+    }
+  }
+
+  // Time ran out (or, with no limit, the step was abandoned): the clue
+  // step passes the turn without a clue, and guessing ends the turn.
+  async onAlarm() {
+    if (this.phase !== "clue" && this.phase !== "guessing") return;
+    if (!this.roundEndsAt && !this.stepIsAbandoned()) return;
+    await this.beginClue(otherTeam(this.currentTeam));
+  }
+
+  // ---- What everyone sees -------------------------------------------------
+
+  broadcastState() {
+    this.broadcastPlayers();
+    if (this.phase !== "lobby") {
+      for (const conn of this.getConnections()) this.sendGameTo(conn);
+    }
+  }
+
   broadcastPlayers() {
     const message = JSON.stringify({
       type: "players",
@@ -238,7 +537,7 @@ export default class ClueCrew extends GameServer<Player> {
       settings: this.settings,
       wordLists: WORD_LIST_OPTIONS,
       clueGivers: { blue: this.clueGiverOf("blue"), orange: this.clueGiverOf("orange") },
-      startProblem: this.startProblem(),
+      startProblem: this.phase === "lobby" ? this.startProblem() : null,
       players: [...this.players.values()].map((p) => ({
         id: p.id,
         name: p.name,
@@ -248,5 +547,37 @@ export default class ClueCrew extends GameServer<Player> {
       })),
     });
     this.broadcast(message);
+  }
+
+  // Card kinds go only to the clue-givers until the game is over; everyone
+  // else gets a kind once that card is found.
+  sendGameTo(connection: Connection) {
+    const pid = this.connIndex.get(connection.id);
+    const viewer = pid ? this.players.get(pid) : undefined;
+    const seesKey = this.phase === "over" || Boolean(viewer && this.isClueGiver(viewer));
+    connection.send(
+      JSON.stringify({
+        type: "game",
+        phase: this.phase,
+        firstTeam: this.firstTeam,
+        currentTeam: this.currentTeam,
+        board: this.board.map((card, i) => ({
+          word: card.word,
+          found: this.found.has(i),
+          kind: seesKey || this.found.has(i) ? card.kind : null,
+        })),
+        wordsLeft: { blue: wordsLeft(this.board, this.found, "blue"), orange: wordsLeft(this.board, this.found, "orange") },
+        clue: this.clue,
+        clueHistory: this.clueHistory,
+        guessesLeft: this.guessesLeft,
+        guessesMade: this.guessesMade,
+        suggestions: Object.fromEntries(this.suggestions),
+        lastPick: this.lastPick,
+        winner: this.winningTeam,
+        endedByTrap: this.trapPickedBy !== null,
+        endsAt: this.roundEndsAt || null,
+        durationMs: this.settings.turnDurationMs,
+      })
+    );
   }
 }
