@@ -6,15 +6,16 @@ import {
 import { GameServer } from "../game-server";
 import {
   chebyshevDistance,
-  COLS,
   DEFAULT_GUESS_DURATION_MS,
-  hueOf,
-  MAX_CLUE_LENGTH,
+  isValidCell,
   MAX_GUESS_DURATION_MS,
   MAX_PLAYERS,
   MIN_GUESS_DURATION_MS,
   MIN_PLAYERS,
-  ROWS,
+  pickCardOptions,
+  pointsForDistance,
+  randomCell,
+  sanitizeClue,
   type Cell,
 } from "../../src/games/hues-and-clues/rules";
 
@@ -30,8 +31,6 @@ import {
 // through src/games/hues-and-clues/rules.ts.
 
 type Phase = "lobby" | "turn" | "guessing" | "clue2" | "reveal" | "final";
-
-const CARD_OPTIONS_COUNT = 4;
 
 const TURN_DURATION_MS = 60_000; // time to pick a card + give the first clue
 const CLUE2_DURATION_MS = 45_000; // time to give the second clue
@@ -59,71 +58,8 @@ type Player = {
   score: number;
 };
 
-function pointsForDistance(distance: number): number {
-  if (distance === 0) return 3;
-  if (distance === 1) return 2;
-  if (distance === 2) return 1;
-  return 0;
-}
-
-function randomCell(): Cell {
-  return { col: Math.floor(Math.random() * COLS), row: Math.floor(Math.random() * ROWS) };
-}
-
 function cellKey(cell: Cell): string {
   return `${cell.col},${cell.row}`;
-}
-
-// One card per equal slice of the color wheel (starting at a random
-// angle), keeping clear of each slice's edges, so the clue-giver never
-// gets two cards from the same color family (e.g. two reds).
-const CARD_HUE_MARGIN = 15;
-
-function pickCardOptions(): Cell[] {
-  const sliceSize = 360 / CARD_OPTIONS_COUNT;
-  const offset = Math.random() * 360;
-  const options: Cell[] = [];
-  for (let i = 0; i < CARD_OPTIONS_COUNT; i++) {
-    const start = offset + i * sliceSize + CARD_HUE_MARGIN;
-    const width = sliceSize - 2 * CARD_HUE_MARGIN;
-    let candidate = randomCell();
-    for (let attempt = 0; attempt < 500; attempt++) {
-      const intoSlice = (hueOf(candidate) - start + 720) % 360;
-      if (intoSlice <= width) break;
-      candidate = randomCell();
-    }
-    options.push(candidate);
-  }
-  // Shuffle so the cards don't always run around the wheel in order.
-  for (let i = options.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [options[i], options[j]] = [options[j], options[i]];
-  }
-  return options;
-}
-
-// Takes the first `maxWords` whitespace-separated tokens rather than
-// rejecting the submission outright — same philosophy as Telestrations'
-// text sanitizing, never block the game over a formatting slip.
-function sanitizeClue(input: unknown, maxWords: number): string {
-  const text = typeof input === "string" ? input.trim() : "";
-  const words = text.split(/\s+/).filter(Boolean).slice(0, maxWords);
-  return words.join(" ").slice(0, MAX_CLUE_LENGTH) || "(no clue)";
-}
-
-function isValidCell(value: unknown): value is Cell {
-  if (!value || typeof value !== "object") return false;
-  const c = value as { col?: unknown; row?: unknown };
-  return (
-    typeof c.col === "number" &&
-    typeof c.row === "number" &&
-    Number.isInteger(c.col) &&
-    Number.isInteger(c.row) &&
-    c.col >= 0 &&
-    c.col < COLS &&
-    c.row >= 0 &&
-    c.row < ROWS
-  );
 }
 
 export default class HuesAndClues extends GameServer<Player> {

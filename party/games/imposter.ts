@@ -1,7 +1,7 @@
 import { type Connection, type ConnectionContext, type WSMessage } from "partyserver";
 import { GameServer } from "../game-server";
 import words from "../../src/games/imposter/words.json";
-import { MAX_PLAYERS, MIN_PLAYERS, maxImposters } from "../../src/games/imposter/rules";
+import { MAX_PLAYERS, MIN_PLAYERS, maxImposters, pickFreshWord, shuffle, tallyVotes } from "../../src/games/imposter/rules";
 
 // Everyone but the imposter(s) privately gets the same secret word; the
 // imposter gets only a loosely related hint (if the host allows it). The
@@ -52,15 +52,6 @@ type Results = {
   hint: string;
   category: string;
 };
-
-function shuffle<T>(items: T[]): T[] {
-  const arr = items.slice();
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
-}
 
 export default class Imposter extends GameServer<Player> {
   persistKeys = ["players", "phase", "settings", "roster", "imposterIds", "entry", "categoryName", "firstPlayerId", "results", "usedWords"];
@@ -245,13 +236,7 @@ export default class Imposter extends GameServer<Player> {
     const pool = CATEGORIES.filter((c) => this.settings.categories.includes(c.id)).flatMap((c) =>
       c.words.map((w) => ({ ...w, category: c.name }))
     );
-    let fresh = pool.filter((w) => !this.usedWords.has(w.word));
-    if (fresh.length === 0) {
-      for (const w of pool) this.usedWords.delete(w.word);
-      fresh = pool;
-    }
-    const pick = fresh[Math.floor(Math.random() * fresh.length)];
-    this.usedWords.add(pick.word);
+    const pick = pickFreshWord(pool, this.usedWords);
 
     this.roster = ids;
     this.entry = { word: pick.word, hint: pick.hint };
@@ -332,19 +317,10 @@ export default class Imposter extends GameServer<Player> {
     const live = this.connectedRoster();
     if (live.length === 0 || !live.every((p) => p.vote)) return;
 
-    const counts = new Map<string, number>(this.roster.map((id) => [id, 0]));
-    for (const id of this.roster) {
-      const vote = this.players.get(id)?.vote;
-      if (vote) counts.set(vote, (counts.get(vote) ?? 0) + 1);
-    }
-    const tally = [...counts]
-      .map(([id, votes]) => ({ id, votes }))
-      .sort((a, b) => b.votes - a.votes);
-    const top = tally[0]?.votes ?? 0;
-    const leaders = tally.filter((t) => t.votes === top);
-    // A tie for the most votes means nobody is voted out — the imposter
-    // slips away.
-    const votedOutId = top > 0 && leaders.length === 1 ? leaders[0].id : null;
+    const { tally, votedOutId } = tallyVotes(
+      this.roster,
+      this.roster.map((id) => this.players.get(id)?.vote)
+    );
 
     this.results = {
       tally,

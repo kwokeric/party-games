@@ -12,13 +12,9 @@ import {
   MAX_ROUNDS_LIMIT,
   MIN_ROUND_DURATION_MS,
   MIN_ROUNDS,
+  pickRound,
+  scoreGuess,
 } from "../../src/games/guess-the-size/rules";
-
-// Max/min allowed size ratio between the two objects in a round. Keeping a
-// floor as well as the requested 5x ceiling avoids pairing two objects so
-// close in size that there's nothing interesting to guess.
-const MAX_RATIO = 5;
-const MIN_RATIO = 1.3;
 
 // A game is a fixed-length tournament: whoever has the highest average
 // score across all rounds wins. Both the round count and the optional
@@ -50,43 +46,6 @@ type Round = {
 };
 
 type Phase = "lobby" | "guessing" | "reveal" | "final";
-
-function isValidPair(a: GameObject, b: GameObject): boolean {
-  if (a.id === b.id) return false;
-  const ratio = Math.max(a.length_m, b.length_m) / Math.min(a.length_m, b.length_m);
-  return ratio >= MIN_RATIO && ratio <= MAX_RATIO;
-}
-
-function pickRound(): Round {
-  // With animals making up nearly a third of the library, pure random pairing
-  // skews heavily toward animal-vs-animal. Biasing toward different
-  // categories first (falling back to same-category if that can't be
-  // satisfied) keeps rounds varied — a car next to an animal, a landmark next
-  // to a snack, etc. — without ever blocking a round from starting.
-  for (let attempt = 0; attempt < 150; attempt++) {
-    const a = objects[Math.floor(Math.random() * objects.length)];
-    const b = objects[Math.floor(Math.random() * objects.length)];
-    if (a.category === b.category) continue;
-    if (isValidPair(a, b)) {
-      return Math.random() < 0.5 ? { objectA: a, objectB: b } : { objectA: b, objectB: a };
-    }
-  }
-  for (let attempt = 0; attempt < 100; attempt++) {
-    const a = objects[Math.floor(Math.random() * objects.length)];
-    const b = objects[Math.floor(Math.random() * objects.length)];
-    if (isValidPair(a, b)) {
-      return Math.random() < 0.5 ? { objectA: a, objectB: b } : { objectA: b, objectB: a };
-    }
-  }
-  // Extremely unlikely fallback given the current object set.
-  return { objectA: objects[0], objectB: objects[1] };
-}
-
-function scoreGuess(guess: number, trueLength: number): number {
-  const logRatio = Math.abs(Math.log(guess / trueLength));
-  const logCap = Math.log(MAX_RATIO);
-  return Math.round(100 * Math.max(0, 1 - logRatio / logCap));
-}
 
 export default class GuessTheSize extends GameServer<Player> {
   persistKeys = ["players", "phase", "round", "roundNumber", "roundEndsAt", "maxRounds", "roundDurationMs"];
@@ -240,7 +199,7 @@ export default class GuessTheSize extends GameServer<Player> {
 
   async beginRound() {
     this.roundNumber += 1;
-    this.round = pickRound();
+    this.round = pickRound(objects);
     this.phase = "guessing";
     this.roundEndsAt = this.roundDurationMs ? Date.now() + this.roundDurationMs : 0;
     for (const p of this.players.values()) {

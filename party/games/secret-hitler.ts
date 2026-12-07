@@ -1,6 +1,6 @@
 import { type Connection, type ConnectionContext, type WSMessage } from "partyserver";
 import { GameServer } from "../game-server";
-import { MAX_PLAYERS, MIN_PLAYERS } from "../../src/games/secret-hitler/rules";
+import { dealRoles, MAX_PLAYERS, MIN_PLAYERS, ROLE_TABLE, type Role } from "../../src/games/secret-hitler/rules";
 
 // Phase 1: role assignment and the private reveal only — everything after
 // that (nominations, voting, the legislative session) still happens
@@ -9,22 +9,7 @@ import { MAX_PLAYERS, MIN_PLAYERS } from "../../src/games/secret-hitler/rules";
 // their own socket — the secrecy is the entire point, so nothing here ever
 // broadcasts a role to everyone.
 
-type Role = "liberal" | "fascist" | "hitler";
 type Phase = "lobby" | "reveal" | "table";
-
-
-// Fascist count here excludes Hitler. hitlerKnowsTeam mirrors the real
-// game's rule: in a 5-6 player game there's only one other fascist to hide,
-// so Hitler is told the team; in 7+ player games Hitler stays in the dark,
-// same as the liberals.
-const ROLE_TABLE: Record<number, { liberal: number; fascist: number; hitlerKnowsTeam: boolean }> = {
-  5: { liberal: 3, fascist: 1, hitlerKnowsTeam: true },
-  6: { liberal: 4, fascist: 1, hitlerKnowsTeam: true },
-  7: { liberal: 4, fascist: 2, hitlerKnowsTeam: false },
-  8: { liberal: 5, fascist: 2, hitlerKnowsTeam: false },
-  9: { liberal: 5, fascist: 3, hitlerKnowsTeam: false },
-  10: { liberal: 6, fascist: 3, hitlerKnowsTeam: false },
-};
 
 type Player = {
   id: string;
@@ -38,15 +23,6 @@ type Player = {
   ready: boolean;
   role: Role | null;
 };
-
-function shuffle<T>(items: T[]): T[] {
-  const arr = items.slice();
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
-}
 
 export default class SecretHitler extends GameServer<Player> {
   persistKeys = ["players", "phase", "hitlerKnowsTeam"];
@@ -181,12 +157,8 @@ export default class SecretHitler extends GameServer<Player> {
     const everyoneElseReady = [...this.players.values()].filter((p) => !p.isHost).every((p) => p.ready);
     if (!everyoneElseReady) return;
 
-    const order = shuffle([...this.players.keys()]);
-    const roleById = new Map<string, Role>();
-    let idx = 0;
-    roleById.set(order[idx++], "hitler");
-    for (let i = 0; i < table.fascist; i++) roleById.set(order[idx++], "fascist");
-    for (let i = 0; i < table.liberal; i++) roleById.set(order[idx++], "liberal");
+    const roleById = dealRoles([...this.players.keys()]);
+    if (!roleById) return;
 
     this.hitlerKnowsTeam = table.hitlerKnowsTeam;
     for (const p of this.players.values()) {

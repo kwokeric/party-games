@@ -12,8 +12,10 @@ import {
   MAX_ROUND_DURATION_MS,
   MIN_PLAYERS,
   MIN_ROUND_DURATION_MS,
-  NORM_HEIGHT,
-  NORM_WIDTH,
+  authorSeat,
+  chainForSeat,
+  pickPrompt,
+  sanitizeStrokes,
   type Difficulty,
   type Entry,
   type Point,
@@ -29,12 +31,6 @@ import {
 // drawing.ts's DOM-only pieces (canvas, pointer events) here.
 
 type Phase = "lobby" | "playing" | "results";
-
-// Generous but bounded, so a malformed or hostile client can't balloon a
-// drawing's payload before it gets relayed on to every other player.
-const MAX_STROKES = 500;
-const MAX_POINTS_PER_STROKE = 800;
-const MAX_TOTAL_POINTS = 6000;
 
 type Chain = { entries: Entry[] };
 
@@ -53,41 +49,6 @@ type Player = {
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
-}
-
-// Easy: one plain word. Hard: the original "weird two-noun mashup" prompt.
-function pickPrompt(difficulty: Difficulty): string {
-  const i = Math.floor(Math.random() * prompts.length);
-  if (difficulty === "easy") return prompts[i];
-  let j = Math.floor(Math.random() * prompts.length);
-  while (j === i) j = Math.floor(Math.random() * prompts.length);
-  return `${prompts[i]} ${prompts[j]}`;
-}
-
-// Never trusts the shape of client input: drops anything that isn't a
-// finite {x, y} pair, clamps coordinates into the normalized space (so an
-// out-of-range point can't break another viewer's render), and caps both
-// stroke count and points per stroke.
-function sanitizeStrokes(input: unknown): Point[][] {
-  if (!Array.isArray(input)) return [];
-  const strokes: Point[][] = [];
-  let totalPoints = 0;
-
-  for (const rawStroke of input.slice(0, MAX_STROKES)) {
-    if (!Array.isArray(rawStroke)) continue;
-    const cleaned: Point[] = [];
-    for (const rawPoint of rawStroke.slice(0, MAX_POINTS_PER_STROKE)) {
-      if (totalPoints >= MAX_TOTAL_POINTS) break;
-      const point = rawPoint as { x?: unknown; y?: unknown } | null;
-      if (!point || typeof point.x !== "number" || typeof point.y !== "number") continue;
-      if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) continue;
-      cleaned.push({ x: clamp(point.x, 0, NORM_WIDTH), y: clamp(point.y, 0, NORM_HEIGHT) });
-      totalPoints++;
-    }
-    if (cleaned.length > 0) strokes.push(cleaned);
-    if (totalPoints >= MAX_TOTAL_POINTS) break;
-  }
-  return strokes;
 }
 
 export default class Telestrations extends GameServer<Player> {
@@ -251,7 +212,7 @@ export default class Telestrations extends GameServer<Player> {
 
     this.playerOrder = [...this.players.keys()];
     this.chains = this.playerOrder.map(() => ({
-      entries: [{ type: "text", text: pickPrompt(this.difficulty) }],
+      entries: [{ type: "text", text: pickPrompt(prompts, this.difficulty) }],
     }));
     for (const p of this.players.values()) p.ready = false;
     this.beginRound(1);
@@ -283,7 +244,7 @@ export default class Telestrations extends GameServer<Player> {
     const i = this.playerOrder.indexOf(playerId);
     if (i === -1) return null;
     const n = this.playerOrder.length;
-    return (((i - round) % n) + n) % n;
+    return chainForSeat(i, round, n);
   }
 
   // Odd rounds illustrate the previous (always text) entry; even rounds
@@ -304,7 +265,7 @@ export default class Telestrations extends GameServer<Player> {
     const totalRounds = this.playerOrder.length - 1;
     // Who made the entry being responded to (the chain's owner for the
     // starting prompt), so the screen can say "MAYA drew this".
-    const prevAuthorId = this.playerOrder[(chainIndex + this.round - 1) % this.playerOrder.length];
+    const prevAuthorId = this.playerOrder[authorSeat(chainIndex, this.round - 1, this.playerOrder.length)];
 
     connection.send(
       JSON.stringify({
@@ -402,7 +363,7 @@ export default class Telestrations extends GameServer<Player> {
     const chain = this.chains[chainIndex];
     const n = this.playerOrder.length;
     return chain.entries.map((entry, idx) => {
-      const authorId = this.playerOrder[(chainIndex + idx) % n];
+      const authorId = this.playerOrder[authorSeat(chainIndex, idx, n)];
       return { ...entry, authorId, authorName: this.players.get(authorId)?.name ?? "?" };
     });
   }

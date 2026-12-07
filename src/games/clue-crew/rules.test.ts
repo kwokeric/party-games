@@ -17,11 +17,7 @@ import {
   type CardKind,
 } from "./rules";
 import words from "./words.json";
-
-/** A repeatable stand-in for Math.random. */
-function seeded(seed: number) {
-  return () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
-}
+import { seeded } from "../../shared/testing";
 
 const indexesOf = (board: Card[], kind: CardKind) => board.flatMap((card, i) => (card.kind === kind ? [i] : []));
 const count = (board: Card[], kind: CardKind) => indexesOf(board, kind).length;

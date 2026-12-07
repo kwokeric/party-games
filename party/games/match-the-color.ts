@@ -8,11 +8,11 @@ import colors from "../../src/games/match-the-color/colors.json";
 import {
   DEFAULT_MAX_ROUNDS,
   DEFAULT_ROUND_DURATION_MS,
-  hsbToRgb,
   MAX_ROUND_DURATION_MS,
   MAX_ROUNDS_LIMIT,
   MIN_ROUND_DURATION_MS,
   MIN_ROUNDS,
+  scoreColor,
   START_COLOR,
   type Hsb,
 } from "../../src/games/match-the-color/rules";
@@ -43,18 +43,6 @@ type Player = {
 };
 
 type Phase = "lobby" | "playing" | "reveal" | "final";
-
-// Euclidean distance in RGB space, normalized against the largest possible
-// distance (pure black to pure white) and expressed as a 0-100 match — this
-// percentage doubles as the round score, same number the results page shows.
-const MAX_RGB_DISTANCE = Math.sqrt(3 * 255 * 255);
-
-function scoreColor(color: Hsb, target: Hsb): number {
-  const [r1, g1, b1] = hsbToRgb(color);
-  const [r2, g2, b2] = hsbToRgb(target);
-  const dist = Math.sqrt((r1 - r2) ** 2 + (g1 - g2) ** 2 + (b1 - b2) ** 2);
-  return Math.round(100 * Math.max(0, 1 - dist / MAX_RGB_DISTANCE));
-}
 
 function pickTarget(): NamedColor {
   return colors[Math.floor(Math.random() * colors.length)];

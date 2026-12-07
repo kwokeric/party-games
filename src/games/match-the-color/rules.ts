@@ -30,3 +30,15 @@ export function rgbCss(color: Hsb) {
   const [r, g, b] = hsbToRgb(color);
   return `rgb(${r}, ${g}, ${b})`;
 }
+
+// Euclidean distance in RGB space, normalized against the largest possible
+// distance (pure black to pure white) and expressed as a 0-100 match — this
+// percentage doubles as the round score, same number the results page shows.
+const MAX_RGB_DISTANCE = Math.sqrt(3 * 255 * 255);
+
+export function scoreColor(color: Hsb, target: Hsb): number {
+  const [r1, g1, b1] = hsbToRgb(color);
+  const [r2, g2, b2] = hsbToRgb(target);
+  const dist = Math.sqrt((r1 - r2) ** 2 + (g1 - g2) ** 2 + (b1 - b2) ** 2);
+  return Math.round(100 * Math.max(0, 1 - dist / MAX_RGB_DISTANCE));
+}
