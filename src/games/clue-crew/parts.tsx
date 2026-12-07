@@ -1,5 +1,7 @@
+import { playerColor } from "../../shared/Avatar";
 import { CountdownRing, PlayTopbar } from "../../shared/Play";
 import type { GameConnection } from "../../shared/useGameConnection";
+import type { SuggestionTag } from "./Board";
 import { TEAM_NAMES } from "./LobbyView";
 import { TEAMS, type Team } from "./rules";
 import type { Clue, Game, Pick, Player } from "./types";
@@ -24,6 +26,17 @@ export function listNames(names: string[]) {
 /** A team's guessers: everyone on it but its clue-giver. */
 export function guessersOf(table: Table, team: Team) {
   return table.players.filter((p) => p.team === team && p.id !== table.clueGivers[team]);
+}
+
+/** The guessers' suggestions as tags on their cards, in avatar colors matching the lobby. */
+export function suggestionTags(table: Table, game: Game) {
+  const tags: Record<number, SuggestionTag[]> = {};
+  table.players.forEach((p, i) => {
+    const index = game.suggestions[p.id];
+    if (index === undefined) return;
+    (tags[index] ??= []).push({ id: p.id, name: p.name, color: playerColor(i) });
+  });
+  return tags;
 }
 
 export function plural(count: number, one: string, many = `${one}s`) {

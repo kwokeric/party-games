@@ -5,6 +5,7 @@ import { useHostSettings } from "../../shared/useHostSettings";
 import { ClueGiverView } from "./ClueGiverView";
 import { LobbyView } from "./LobbyView";
 import type { Table } from "./parts";
+import { PlayerView } from "./PlayerView";
 import { DEFAULT_TURN_DURATION_MS, MAX_PLAYERS, MIN_PLAYERS, TEAMS } from "./rules";
 import type { Game, Room, ServerMessage, Settings } from "./types";
 
@@ -65,12 +66,15 @@ export function App() {
       send,
     };
     const myClueTeam = TEAMS.find((team) => myId !== null && room.clueGivers[team] === myId);
+    // A new key each step, so a half-typed clue or a pending tap never carries over.
+    const step = `${game.currentTeam}|${game.phase}|${game.clueHistory.length}`;
     if (myClueTeam && game.phase !== "over") {
-      // A new key each step, so a half-typed clue never carries over.
-      const step = `${game.currentTeam}|${game.phase}|${game.clueHistory.length}`;
       return <ClueGiverView key={step} table={table} connection={connection} game={game} team={myClueTeam} />;
     }
-    // The guessers' and game-over screens come next; until then, a placeholder.
+    if (table.me && game.phase !== "over") {
+      return <PlayerView key={step} table={table} connection={connection} game={game} team={table.me.team} />;
+    }
+    // The game-over screen comes next; until then, a placeholder.
     return (
       <PlayView>
         <PlayTopbar title="Clue Crew" subtitle="Game in progress" room={connection.room} />

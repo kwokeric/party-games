@@ -3,7 +3,7 @@ import { CtaNote, PlayView } from "../../shared/Play";
 import type { GameConnection } from "../../shared/useGameConnection";
 import { Board, KeyLegend } from "./Board";
 import { TEAM_NAMES } from "./LobbyView";
-import { ClueBanner, PickNote, Scores, Topbar, guessersOf, listNames, plural, type Table } from "./parts";
+import { ClueBanner, PickNote, Scores, Topbar, guessersOf, listNames, plural, suggestionTags, type Table } from "./parts";
 import { MAX_CLUE_COUNT, MIN_CLUE_COUNT, clueProblem, type Team } from "./rules";
 import type { Game } from "./types";
 
@@ -47,7 +47,7 @@ export function ClueGiverView({ table, connection, game, team }: Props) {
       <Scores game={game} />
       {game.phase === "guessing" && game.clue && <ClueBanner table={table} clue={game.clue} />}
       {game.lastPick && <PickNote table={table} game={game} pick={game.lastPick} />}
-      <Board cards={game.board} showKey recent={game.lastPick?.index ?? null} />
+      <Board cards={game.board} showKey recent={game.lastPick?.index ?? null} tags={suggestionTags(table, game)} />
       <KeyLegend />
       {giving && form.fields}
     </PlayView>

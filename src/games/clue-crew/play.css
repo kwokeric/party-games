@@ -379,3 +379,97 @@
   color: var(--pv-danger);
   font-weight: 600;
 }
+
+/* ---- Guessing ---- */
+.play-view .cc-turn-status {
+  margin: 0;
+  padding: 0 2px;
+  font-size: 14px;
+  color: var(--pv-ink-soft);
+}
+
+.play-view .cc-turn-status b {
+  color: var(--pv-ink);
+}
+
+/* Cards are positioned so suggestion tags can sit on their corner. */
+.play-view .cc-board .cc-card {
+  position: relative;
+}
+
+.play-view .cc-board button.cc-card {
+  width: 100%;
+  font-family: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.play-view .cc-board button.cc-card:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #e4e1da;
+}
+
+/* This player's own suggestion. */
+.play-view .cc-board .cc-card.is-selected {
+  border: 3px solid var(--pv-accent);
+  box-shadow: 0 2px 0 var(--pv-accent-dark);
+}
+
+.play-view .cc-tags {
+  position: absolute;
+  top: -7px;
+  right: -4px;
+  display: flex;
+  pointer-events: none;
+}
+
+.play-view .cc-tag {
+  width: 18px;
+  height: 18px;
+  margin-left: -5px;
+  box-sizing: border-box;
+  border-radius: 6px;
+  border: 2px solid #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1;
+}
+
+.play-view .cc-board-hint {
+  margin: 0;
+  padding: 0 8px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--pv-ink-soft);
+}
+
+.play-view.cc-view .play-btn.cc-end-btn {
+  flex: 0 0 auto;
+  padding: 0 16px;
+  font-size: 16px;
+}
+
+.play-view.cc-view .play-btn.is-secondary:disabled {
+  border-color: #d6d2c9;
+  background: #ffffff;
+  color: #b3ada3;
+}
+
+.play-view.cc-view .play-btn.cc-guess-btn {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.play-view .cc-waiting-on {
+  flex: none;
+  padding-right: 5px;
+}
