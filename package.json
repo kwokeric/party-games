@@ -8,7 +8,9 @@
     "build": "vite build",
     "preview": "vite build && vite preview",
     "deploy": "vite build && wrangler deploy --config dist/party_games/wrangler.json",
-    "cf-typegen": "wrangler types"
+    "cf-typegen": "wrangler types",
+    "test": "vitest run",
+    "test:watch": "vitest"
   },
   "devDependencies": {
     "@cloudflare/vite-plugin": "^1.70.2",
@@ -18,6 +20,7 @@
     "@vitejs/plugin-react": "^6.3.0",
     "typescript": "^5.5.4",
     "vite": "^8.4.0",
+    "vitest": "^5.1.2",
     "wrangler": "^4.169.1"
   },
   "dependencies": {
