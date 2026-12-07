@@ -473,3 +473,104 @@
   flex: none;
   padding-right: 5px;
 }
+
+/* ---- Game over ---- */
+.play-view .cc-winner {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+  border-radius: 24px;
+  color: #ffffff;
+}
+
+.play-view .cc-winner.is-blue {
+  background: var(--cc-blue);
+}
+
+.play-view .cc-winner.is-orange {
+  background: var(--cc-orange);
+}
+
+.play-view .cc-winner h2 {
+  margin: 0;
+  font-family: var(--pv-display);
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.play-view .cc-winner p {
+  margin: 0;
+  font-size: 15px;
+  opacity: 0.92;
+}
+
+.play-view .cc-winner-team {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.play-view .cc-winner-avatars {
+  flex: none;
+  display: flex;
+  gap: 6px;
+}
+
+.play-view .cc-winner-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.play-view .cc-winner.is-blue .cc-winner-avatar {
+  color: var(--cc-blue-ink);
+}
+
+.play-view .cc-winner.is-orange .cc-winner-avatar {
+  color: var(--cc-orange-ink);
+}
+
+.play-view .cc-loser {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--pv-line);
+  background: #ffffff;
+  font-size: 14px;
+  color: var(--pv-ink-soft);
+}
+
+.play-view .cc-loser b {
+  min-width: 0;
+  font-size: 15px;
+}
+
+.play-view .cc-loser span {
+  flex: none;
+}
+
+.play-view .cc-loser.is-blue b {
+  color: var(--cc-blue-ink);
+}
+
+.play-view .cc-loser.is-orange b {
+  color: var(--cc-orange-ink);
+}
+
+.play-view.cc-view .play-btn.cc-again-btn {
+  flex: 1;
+}

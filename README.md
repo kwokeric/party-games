@@ -48,6 +48,15 @@ make.
       Everyone gets the same secret word except the imposter. Give one-word clues in person, then vote on who's faking it.
     </td>
   </tr>
+  <tr>
+    <td align="center" width="33%">
+      <img src="screenshots/clue-crew.png" alt="Clue Crew: guessing words on a five-by-five board from the clue Voyage" width="220" /><br />
+      <b>Clue Crew</b> · 4-10 players<br />
+      Two teams race to find their words on a shared board. Each team's clue-giver points the way with one word and a number.
+    </td>
+    <td width="33%"></td>
+    <td width="33%"></td>
+  </tr>
 </table>
 
 ### Key features
@@ -68,7 +77,7 @@ make.
   never hangs if the server's alarm runs late.
 - **Phone-first design.** Touch drag-to-resize, color sliders, a zoomable
   color grid and a drawing canvas, all built for one-handed play on a phone.
-- **A shared game framework.** All six games share one lobby, connection
+- **A shared game framework.** All seven games share one lobby, connection
   layer and server base, so a new game only needs its own rules and screens.
 
 ### Built with

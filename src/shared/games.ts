@@ -50,6 +50,15 @@ const MASK_ICON = `
   </svg>
 `;
 
+const CARDS_ICON = `
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+    <rect x="3" y="3" width="8" height="8" rx="2" fill="#067bc2"></rect>
+    <rect x="13" y="3" width="8" height="8" rx="2" stroke="#067bc2" stroke-width="1.5"></rect>
+    <rect x="3" y="13" width="8" height="8" rx="2" stroke="#067bc2" stroke-width="1.5"></rect>
+    <rect x="13" y="13" width="8" height="8" rx="2" fill="#067bc2"></rect>
+  </svg>
+`;
+
 export type GameInfo = {
   id: string;
   title: string;
@@ -123,5 +132,15 @@ export const GAMES: GameInfo[] = [
     badge: "3-12 Players",
     icon: MASK_ICON,
     tile: { tint: "#DCE7F6", tilt: "6deg" },
+  },
+  {
+    id: "clue-crew",
+    title: "Clue Crew",
+    description:
+      "Two teams race to find their words on a shared board. Clue-givers point the way with one word and a number, but one wrong card hands the turn over.",
+    path: "/games/clue-crew/",
+    badge: "4-10 Players",
+    icon: CARDS_ICON,
+    tile: { tint: "#FDE9D9", tilt: "-5deg" },
   },
 ];

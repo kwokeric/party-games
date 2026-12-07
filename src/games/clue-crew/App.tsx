@@ -3,6 +3,7 @@ import { PlayView, PlayTopbar } from "../../shared/Play";
 import { useGameConnection } from "../../shared/useGameConnection";
 import { useHostSettings } from "../../shared/useHostSettings";
 import { ClueGiverView } from "./ClueGiverView";
+import { GameOverView } from "./GameOverView";
 import { LobbyView } from "./LobbyView";
 import type { Table } from "./parts";
 import { PlayerView } from "./PlayerView";
@@ -68,13 +69,16 @@ export function App() {
     const myClueTeam = TEAMS.find((team) => myId !== null && room.clueGivers[team] === myId);
     // A new key each step, so a half-typed clue or a pending tap never carries over.
     const step = `${game.currentTeam}|${game.phase}|${game.clueHistory.length}`;
-    if (myClueTeam && game.phase !== "over") {
+    if (game.phase === "over") {
+      return <GameOverView table={table} connection={connection} game={game} />;
+    }
+    if (myClueTeam) {
       return <ClueGiverView key={step} table={table} connection={connection} game={game} team={myClueTeam} />;
     }
-    if (table.me && game.phase !== "over") {
+    if (table.me) {
       return <PlayerView key={step} table={table} connection={connection} game={game} team={table.me.team} />;
     }
-    // The game-over screen comes next; until then, a placeholder.
+    // Not in the player list (yet): just the frame until the next update.
     return (
       <PlayView>
         <PlayTopbar title="Clue Crew" subtitle="Game in progress" room={connection.room} />
