@@ -107,7 +107,7 @@ export const GAMES: GameInfo[] = [
     id: "telestrations",
     title: "Telestrations",
     description:
-      "Draw a weird auto-generated prompt, guess the next player's drawing, and watch the chain drift all the way around the table.",
+      "Draw a prompt, guess a player's drawing, and watch the chain drift all the way around the table.",
     path: "/games/telestrations/",
     badge: "4-8 Players",
     icon: PENCIL_ICON,
@@ -137,7 +137,7 @@ export const GAMES: GameInfo[] = [
     id: "clue-crew",
     title: "Clue Crew",
     description:
-      "Two teams race to find their words on a shared board. Clue-givers point the way with one word and a number, but one wrong card hands the turn over.",
+      "Two teams race to find their words on a shared board (Codenames).",
     path: "/games/clue-crew/",
     badge: "4-10 Players",
     icon: CARDS_ICON,
