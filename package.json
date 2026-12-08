@@ -9,6 +9,7 @@
     "preview": "vite build && vite preview",
     "deploy": "vite build && wrangler deploy --config dist/party_games/wrangler.json",
     "cf-typegen": "wrangler types",
+    "typecheck": "wrangler types && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest"
   },
