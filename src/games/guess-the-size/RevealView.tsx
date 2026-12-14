@@ -3,13 +3,26 @@ import { Avatar } from "../../shared/Avatar";
 import { ConnectionStatus, CtaNote, PlayTopbar, PlayView, RoundTrack } from "../../shared/Play";
 import { ResultRow } from "../../shared/Results";
 import { useSvgText } from "../../shared/useSvgText";
-import { applySize, BASELINE_OFFSET, formatMeters, ObjectVisual } from "./drawing";
+import { applySize, formatMeters, ObjectVisual } from "./drawing";
+import { stackPins } from "./pins";
 import type { Player, Reveal, Round } from "./types";
 
-// A reveal marker's tick plus its avatar chip (see reveal.css).
-const MARKER_HEIGHT = 34;
 // The tallest/widest of the guesses and the true size is drawn this big.
 const STAGE_PX = 220;
+// On the reveal stage the drawings stand this far above its bottom edge
+// (see .reveal-stage in reveal.css).
+const REVEAL_BASELINE = 12;
+// Where 0 m is, from the left: the drawings' left edge (.obj-guess and
+// .obj-true in game.css), so on a width the axis lines up with them.
+const AXIS_ORIGIN = 30;
+// The guess axis under the stage (see .reveal-axis in reveal.css): the
+// true-size label above the line, then each pin's stem and avatar below
+// it, with pins that would overlap dropped a row.
+const AXIS_LINE_Y = 30;
+const PIN_GAP = 24;
+const PIN_ROW = 26;
+const PIN_STEM = 6;
+const PIN_SIZE = 22;
 
 type Props = {
   room: string | null;
@@ -43,35 +56,34 @@ export function RevealView({ room, connected, round, reveal, players, myId, send
     applySize(guessImgRef.current, objectB.axis, pxPerMeter, myGuess);
     applySize(trueImgRef.current, objectB.axis, pxPerMeter, trueLength);
 
+    // On a height, a short dashed tick at the true height as well. (A
+    // width's true size is marked on the axis below, in line with the
+    // drawing's right edge.)
     const stage = stageRef.current;
     const line = trueLineRef.current;
-    const trueSvg = trueImgRef.current?.querySelector("svg");
-    if (!stage || !line || !trueSvg) return;
-    if (objectB.axis === "width") {
-      // A dashed line across exactly the true shape's drawn width, measured
-      // from the drawing itself so it lines up even when the SVG doesn't
-      // start flush at its box's left edge.
-      const stageRect = stage.getBoundingClientRect();
-      const svgRect = trueSvg.getBoundingClientRect();
-      line.style.left = `${svgRect.left - stageRect.left}px`;
-      line.style.width = `${svgRect.width}px`;
-      line.style.top = "38px";
-    } else {
-      // A full-width line means nothing for a height; a short tick at the
-      // true height instead.
-      const top = Math.max(8, stage.clientHeight - BASELINE_OFFSET - trueLength * pxPerMeter - 12);
-      line.style.left = "26px";
-      line.style.width = "40px";
-      line.style.top = `${top}px`;
-    }
+    if (!stage || !line) return;
+    const top = Math.max(8, stage.clientHeight - REVEAL_BASELINE - trueLength * pxPerMeter - 12);
+    line.style.left = "26px";
+    line.style.width = "40px";
+    line.style.top = `${top}px`;
   }, [svg, objectB.axis, pxPerMeter, myGuess, trueLength]);
+
+  // Everyone's guess, yours included, as a pin on one axis at the same
+  // scale as the drawings, with the true size marked on it too: a correct
+  // guess sits right under the true-size mark.
+  const guessed = guesses.filter((g): g is typeof g & { guess_m: number } => typeof g.guess_m === "number");
+  const { spots, rows } = stackPins(
+    guessed.map((g) => AXIS_ORIGIN + g.guess_m * pxPerMeter),
+    PIN_GAP
+  );
+  const trueX = AXIS_ORIGIN + trueLength * pxPerMeter;
+  const axisHeight = AXIS_LINE_Y + 2 + PIN_STEM + (rows - 1) * PIN_ROW + PIN_SIZE + 4;
 
   const indexOf = (id: string) => players.findIndex((p) => p.id === id);
   const me = players.find((p) => p.id === myId);
   const readyCount = players.filter((p) => p.ready).length;
   // Whichever silhouette is smaller sits in front, so it's never hidden.
   const guessInFront = myGuess <= trueLength;
-  const opponents = guesses.filter((g) => g.id !== myId && typeof g.guess_m === "number");
 
   return (
     <PlayView
@@ -96,33 +108,36 @@ export function RevealView({ room, connected, round, reveal, players, myId, send
         </div>
         <div ref={stageRef} className="stage reveal-stage">
           <div className="baseline" />
-          <div ref={trueLineRef} className="true-line">
-            <span className="reveal-true-pill">{formatMeters(trueLength)} true size</span>
-          </div>
+          {objectB.axis === "height" && <div ref={trueLineRef} className="true-line" />}
           <div className="obj obj-guess" style={{ zIndex: guessInFront ? 2 : 1 }}>
             <ObjectVisual svg={svg} spanRef={guessImgRef} />
           </div>
           <div className="obj obj-true" style={{ zIndex: guessInFront ? 1 : 2 }}>
             <ObjectVisual svg={svg} spanRef={trueImgRef} />
           </div>
-          <div>
-            {/* Everyone else's guesses, as small markers on the same scale. */}
-            {opponents.map((g, i) => {
-              const px = (g.guess_m ?? 0) * pxPerMeter;
-              const style =
-                objectB.axis === "width"
-                  ? // Hung just below the ground line, pointing up at the guess,
-                    // so the chips never cover the silhouettes.
-                    { left: `${26 + px}px`, bottom: `${BASELINE_OFFSET - MARKER_HEIGHT}px` }
-                  : { left: `${40 + i * 18}px`, bottom: `${BASELINE_OFFSET + px}px` };
-              return (
-                <div key={g.id} className="reveal-marker" style={style}>
-                  <span className="reveal-marker-tick" />
-                  <Avatar name={g.name} index={indexOf(g.id)} />
-                </div>
-              );
-            })}
+        </div>
+        <div className="reveal-axis" style={{ height: `${axisHeight}px` }} aria-label="Everyone's guesses">
+          <div className="reveal-axis-line" style={{ left: `${AXIS_ORIGIN}px`, width: `${STAGE_PX + 12}px`, top: `${AXIS_LINE_Y}px` }} />
+          <span className="reveal-axis-zero" style={{ left: `${AXIS_ORIGIN}px`, top: `${AXIS_LINE_Y + 6}px` }}>
+            0
+          </span>
+          <div className={"reveal-axis-true" + (trueX < 80 ? " is-start" : "")} style={{ left: `${trueX}px` }}>
+            <span className="reveal-axis-true-pill">{formatMeters(trueLength)} true size</span>
+            <span className="reveal-axis-true-tick" style={{ height: `${AXIS_LINE_Y + 2 - 20}px` }} />
           </div>
+          {guessed.map((g, i) => (
+            <div
+              key={g.id}
+              className={"reveal-pin" + (g.id === myId ? " is-you" : "")}
+              // Rows nearer the line in front, so a lower row's longer stem
+              // passes behind the avatars above it.
+              style={{ left: `${spots[i].x}px`, top: `${AXIS_LINE_Y + 2}px`, zIndex: rows - spots[i].row + 1 }}
+              title={`${g.name}: ${formatMeters(g.guess_m)}`}
+            >
+              <span className="reveal-pin-stem" style={{ height: `${PIN_STEM + spots[i].row * PIN_ROW}px` }} />
+              <Avatar name={g.name} index={indexOf(g.id)} />
+            </div>
+          ))}
         </div>
         <div className="gts-stats">
           <div className="gts-stat is-guess">

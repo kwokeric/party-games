@@ -14,9 +14,17 @@
   flex: 1;
 }
 
+/* The guess pins sit on their own axis below, so the drawings stand near
+   the stage's bottom edge (REVEAL_BASELINE in RevealView.tsx). */
 .reveal-stage {
+  height: 290px;
   border-radius: 16px;
   background: #f3efe7;
+}
+
+.reveal-stage .baseline,
+.reveal-stage .obj {
+  bottom: 12px;
 }
 
 /* Your guess is a translucent blue ghost; the true size is solid ink. */
@@ -28,17 +36,47 @@
   color: var(--pv-ink);
 }
 
+/* On a height, a dashed tick at the true height (left/top/width are set
+   from RevealView.tsx). Its label is on the guess axis below. */
 .true-line {
-  /* left/top/width are set from JS — they depend on the object's axis
-     and the true size's rendered pixel length, computed at reveal time. */
   position: absolute;
   border-top: 2px dashed var(--pv-ink);
 }
 
-.reveal-true-pill {
+/* Everyone's guesses on one horizontal axis, at the drawings' scale: the
+   true size marked above the line, a pin per guess hanging below it.
+   Positions and the pins' stem lengths are set from RevealView.tsx. */
+.reveal-axis {
+  position: relative;
+}
+
+.reveal-axis-line {
   position: absolute;
+  height: 2px;
+  border-radius: 1px;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.reveal-axis-zero {
+  position: absolute;
+  transform: translateX(-50%);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--pv-ink-soft);
+}
+
+.reveal-axis-true {
+  position: absolute;
+  top: 0;
+  width: 0;
+  z-index: 1;
+}
+
+.reveal-axis-true-pill {
+  position: absolute;
+  top: 0;
   left: 0;
-  top: -30px;
+  transform: translateX(-50%);
   padding: 3px 8px;
   border-radius: 999px;
   background: var(--pv-ink);
@@ -48,32 +86,46 @@
   white-space: nowrap;
 }
 
-/* Opponents' guesses, plotted on the same stage as small markers rather
-   than full silhouettes — left/top or left/bottom are set from JS to match
-   each guess's position on the same scale the two silhouettes use. */
-.reveal-marker {
+/* Near the left edge a centered label would run off the card. */
+.reveal-axis-true.is-start .reveal-axis-true-pill {
+  left: -12px;
+  transform: none;
+}
+
+.reveal-axis-true-tick {
+  position: absolute;
+  top: 20px;
+  left: -1px;
+  width: 3px;
+  background: var(--pv-ink);
+}
+
+.reveal-pin {
   position: absolute;
   display: flex;
   flex-direction: column;
   align-items: center;
   transform: translateX(-50%);
-  z-index: 3;
+  z-index: 2;
 }
 
-.reveal-marker .reveal-marker-tick {
+.reveal-pin-stem {
   width: 2px;
-  height: 12px;
-  background: rgba(0, 0, 0, 0.28);
+  background: rgba(0, 0, 0, 0.35);
 }
 
-.reveal-marker .play-avatar {
-  width: 20px;
-  height: 20px;
+.reveal-pin .play-avatar {
+  width: 22px;
+  height: 22px;
   border-radius: 7px;
   border: 2px solid #ffffff;
   font-size: 10px;
   transform: none;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+.reveal-pin.is-you .play-avatar {
+  border-color: var(--pv-accent);
 }
 
 .gts-stats {
