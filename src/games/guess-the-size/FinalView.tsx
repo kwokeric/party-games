@@ -1,6 +1,7 @@
 import { goHome } from "../../shared/Lobby";
 import { PlayTopbar, PlayView } from "../../shared/Play";
 import { Podium, ResultRow } from "../../shared/Results";
+import { NextGameCard, type TournamentSettings } from "../../shared/TournamentSettings";
 import type { Final, Player } from "./types";
 
 type Props = {
@@ -8,26 +9,42 @@ type Props = {
   final: Final;
   players: Player[];
   myId: string | null;
+  /** What a rematch would use, shown to the host with a way to change it. */
+  settings: TournamentSettings;
   send: (message: object) => void;
 };
 
-export function FinalView({ room, final, players, myId, send }: Props) {
+export function FinalView({ room, final, players, myId, settings, send }: Props) {
   const { maxRounds, standings } = final;
   const winner = standings[0];
   const me = players.find((p) => p.id === myId);
   const indexOf = (id: string) => players.findIndex((p) => p.id === id);
 
+  const buttons = (
+    <>
+      <button className="play-btn is-secondary" type="button" onClick={goHome}>
+        Leave
+      </button>
+      <button className="play-btn" type="button" disabled={me?.ready} onClick={() => send({ type: "ready" })}>
+        {me?.ready ? "Waiting…" : "Play again"}
+      </button>
+    </>
+  );
+
+  // The host also gets the next game's settings, and can take everyone
+  // back to the lobby to change them instead of a straight rematch.
   return (
     <PlayView
+      className={me?.isHost ? "has-tall-cta" : undefined}
       cta={
-        <>
-          <button className="play-btn is-secondary" type="button" onClick={goHome}>
-            Leave
-          </button>
-          <button className="play-btn" type="button" disabled={me?.ready} onClick={() => send({ type: "ready" })}>
-            {me?.ready ? "Waiting…" : "Play again"}
-          </button>
-        </>
+        me?.isHost ? (
+          <div className="play-cta-stack">
+            <NextGameCard settings={settings} onChange={() => send({ type: "back-to-lobby" })} />
+            <div className="play-cta-row">{buttons}</div>
+          </div>
+        ) : (
+          buttons
+        )
       }
     >
       <PlayTopbar title="Guess the Size" subtitle={`Game over · ${maxRounds} round${maxRounds === 1 ? "" : "s"}`} room={room} />

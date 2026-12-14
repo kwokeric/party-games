@@ -75,7 +75,7 @@ export function App() {
     return <RevealView room={room} connected={status === "connected"} round={round} reveal={reveal} players={players} myId={myId} send={send} />;
   }
   if (view === "final" && final) {
-    return <FinalView room={room} final={final} players={players} myId={myId} send={send} />;
+    return <FinalView room={room} final={final} players={players} myId={myId} settings={settings} send={send} />;
   }
   return <LobbyView room={room} players={players} myId={myId} settings={settings} send={send} changeSettings={changeSettings} />;
 }

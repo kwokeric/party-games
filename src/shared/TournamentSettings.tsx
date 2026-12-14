@@ -1,4 +1,5 @@
 import { Dropdown, type DropdownOption } from "./Dropdown";
+import { SettingsIcon } from "./icons";
 
 // The host's settings for the scored, fixed-length games (Guess the Size,
 // Match the Color): how many rounds, and how long each one lasts. Styled
@@ -72,6 +73,32 @@ export function TournamentSettingsPanel({
         />
       </div>
     </div>
+  );
+}
+
+/**
+ * The host's "Next game" card on the final screen (styled by
+ * shared/play.css): the settings a rematch would use, and a Change button
+ * that takes everyone back to the lobby to adjust them.
+ */
+export function NextGameCard({ settings, onChange }: { settings: TournamentSettings; onChange: () => void }) {
+  const { maxRounds, roundDurationMs } = settings;
+  return (
+    <section className="play-next-game" aria-label="Next game">
+      <div className="play-next-game-info">
+        <span className="play-next-game-label">Next game</span>
+        <div className="play-next-game-chips">
+          <span>
+            {maxRounds} round{maxRounds === 1 ? "" : "s"}
+          </span>
+          <span>{roundDurationMs === null ? "No time limit" : `${formatDuration(roundDurationMs)} per round`}</span>
+        </div>
+      </div>
+      <button className="play-next-game-btn" type="button" onClick={onChange}>
+        <SettingsIcon />
+        Change
+      </button>
+    </section>
   );
 }
 

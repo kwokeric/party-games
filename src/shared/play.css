@@ -508,6 +508,90 @@
   gap: 10px;
 }
 
+/* A bar with a row of its own above the buttons (the final screen's Next
+   game card for the host): stack them, and leave the cards above enough
+   room to scroll clear of the taller bar. */
+.play-view .play-cta-stack {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.play-view .play-cta-row {
+  display: flex;
+  gap: 10px;
+}
+
+.play-view.has-tall-cta .play-shell {
+  padding-bottom: 200px;
+}
+
+@media (min-width: 721px) {
+  .play-view.has-tall-cta .play-shell {
+    padding-bottom: 6px;
+  }
+}
+
+.play-view .play-next-game {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 12px;
+  border: 1px solid var(--pv-field-line);
+  border-radius: 16px;
+  background: var(--pv-field);
+}
+
+.play-view .play-next-game-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.play-view .play-next-game-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--pv-ink-soft);
+}
+
+.play-view .play-next-game-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.play-view .play-next-game-chips span {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--pv-accent-soft);
+  color: var(--pv-accent-dark);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.play-view .play-next-game-btn {
+  flex: none;
+  height: 44px;
+  padding: 0 14px;
+  border: 2px solid var(--pv-ink);
+  border-radius: 12px;
+  background: #ffffff;
+  color: var(--pv-ink);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
 .play-view .play-cta-note {
   flex: 0 1 auto;
   min-width: 0;

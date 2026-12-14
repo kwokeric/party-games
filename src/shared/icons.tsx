@@ -16,6 +16,17 @@ export function CheckIcon({ size = 12, strokeWidth = 3.5 }: { size?: number; str
   );
 }
 
+export function SettingsIcon({ size = 18 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+      <line x1="4" y1="7" x2="20" y2="7" />
+      <line x1="4" y1="17" x2="20" y2="17" />
+      <circle cx="9" cy="7" r="2.5" fill="#ffffff" />
+      <circle cx="15" cy="17" r="2.5" fill="#ffffff" />
+    </svg>
+  );
+}
+
 export function CopyIcon() {
   return (
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

@@ -158,6 +158,8 @@ export default class MatchTheColor extends GameServer<Player> {
       this.lockIn(connection);
     } else if (data.type === "ready") {
       this.handleReady(connection);
+    } else if (data.type === "back-to-lobby") {
+      this.backToLobby(connection);
     }
   }
 
@@ -360,6 +362,27 @@ export default class MatchTheColor extends GameServer<Player> {
     this.broadcast(
       JSON.stringify({ type: "final", maxRounds: this.maxRounds, standings: this.computeStandings() })
     );
+    this.broadcastPlayers();
+  }
+
+  // From the final results, the host can take everyone back to the lobby
+  // (to change the rounds or time limit) instead of a straight rematch.
+  // Seats and the host stay; scores and ready-ups start over.
+  backToLobby(connection: Connection) {
+    const player = this.playerFor(connection);
+    if (!player?.isHost || this.phase !== "final") return;
+
+    this.dropAwayPlayers();
+    this.phase = "lobby";
+    this.target = null;
+    this.roundNumber = 0;
+    this.roundEndsAt = 0;
+    for (const p of this.players.values()) {
+      p.locked = false;
+      p.ready = false;
+      p.totalScore = 0;
+      p.roundScores = [];
+    }
     this.broadcastPlayers();
   }
 
