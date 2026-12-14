@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { GAMES } from "./games";
 import { playerColor, playerTilt } from "./Avatar";
 import { BackIcon, CheckIcon, CopyIcon, LogoIcon } from "./icons";
@@ -63,6 +63,12 @@ export type LobbyProps = {
 export function Lobby(props: LobbyProps) {
   const { gameId, title, room, subtitle = "Waiting for players to join" } = props;
   const game = GAMES.find((g) => g.id === gameId);
+
+  // The lobby goes away when a game starts, and the game's first screen
+  // takes its place in the same window. A long lobby may be scrolled all
+  // the way down, so start the game at the top instead. (A layout effect,
+  // so it happens before the new screen is painted.)
+  useLayoutEffect(() => () => window.scrollTo(0, 0), []);
 
   return (
     <section className="view lobby-view">
