@@ -18,7 +18,7 @@ export function LobbyView({
   const amHost = me?.isHost ?? false;
   const count = players.length;
   const inRange = count >= MIN_PLAYERS && count <= MAX_PLAYERS;
-  const allReady = players.filter((p) => !p.isHost).every((p) => p.ready);
+  const allReady = players.filter((p) => !p.isHost && p.connected).every((p) => p.ready);
 
   let hint = "";
   if (amHost && !inRange) {

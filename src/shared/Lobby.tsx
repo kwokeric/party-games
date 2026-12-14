@@ -13,7 +13,7 @@ export type LobbyPlayer = {
   name: string;
   isHost?: boolean;
   ready?: boolean;
-  /** false shows them as "(left)". */
+  /** false shows them as "(away)": their seat is kept for a while. */
   connected?: boolean;
 };
 
@@ -215,7 +215,7 @@ function PlayerRows({ players, myId, maxPlayers, showReady = true, colorOf }: Lo
               </span>
               <span className="lobby-player-name">
                 {p.name}
-                {(left || p.id === myId) && <span className="lobby-player-note">{left ? " (left)" : " (you)"}</span>}
+                {(left || p.id === myId) && <span className="lobby-player-note">{left ? " (away)" : " (you)"}</span>}
               </span>
               {p.isHost && <span className="lobby-host-badge">HOST</span>}
               {showReady && (

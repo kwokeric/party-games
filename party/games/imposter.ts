@@ -133,11 +133,10 @@ export default class Imposter extends GameServer<Player> {
     // longer the current connection for this seat.
     if (!player || player.connectionId !== connection.id) return;
 
-    // In the lobby the seat is only removed if they don't come back soon
+    // The seat is only given up if they stay away for several minutes
     // (see GameServer), so a phone blinking offline keeps its place.
     player.connectionId = null;
     player.connected = false;
-    if (this.phase === "lobby") this.removeFromLobbyLater(pid);
     this.broadcastPlayers();
     // Someone leaving can be the last thing a phase was waiting on.
     this.checkAllSeen();
@@ -212,7 +211,9 @@ export default class Imposter extends GameServer<Player> {
     const host = this.playerFor(connection);
     if (!host?.isHost) return;
     if (this.phase !== "lobby") return;
-    const everyoneElseReady = [...this.players.values()].filter((p) => !p.isHost).every((p) => p.ready);
+    // Someone whose phone is locked doesn't hold up the start; they keep
+    // their seat and are dealt in all the same.
+    const everyoneElseReady = [...this.players.values()].filter((p) => !p.isHost && p.connected).every((p) => p.ready);
     if (!everyoneElseReady) return;
     this.deal();
   }
@@ -224,11 +225,12 @@ export default class Imposter extends GameServer<Player> {
     this.deal();
   }
 
-  // Deals a fresh round to everyone currently connected — used both from
-  // the lobby and straight from results ("Play again"), which keeps the
-  // same settings and skips the lobby entirely.
+  // Deals a fresh round to everyone with a seat, including anyone whose
+  // phone is only locked for now (they get their word when it wakes). Used
+  // both from the lobby and straight from results ("Play again"), which
+  // keeps the same settings and skips the lobby entirely.
   deal() {
-    this.dropDisconnected();
+    this.dropAwayPlayers();
     const ids = [...this.players.keys()];
     if (ids.length < MIN_PLAYERS || ids.length > MAX_PLAYERS) return;
     if (this.settings.categories.length === 0) return;
@@ -342,7 +344,7 @@ export default class Imposter extends GameServer<Player> {
     if (this.phase === "lobby") return;
 
     this.phase = "lobby";
-    this.dropDisconnected();
+    this.dropAwayPlayers();
     this.roster = [];
     this.imposterIds = new Set();
     this.entry = null;
@@ -355,12 +357,6 @@ export default class Imposter extends GameServer<Player> {
     this.broadcastPlayers();
   }
 
-  // Anyone who never came back by the next deal doesn't linger into it.
-  dropDisconnected() {
-    for (const [id, p] of this.players) {
-      if (!p.connected) this.players.delete(id);
-    }
-  }
 
   sendStateTo(connection: Connection) {
     const player = this.playerFor(connection);

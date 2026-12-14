@@ -141,11 +141,10 @@ export default class Telestrations extends GameServer<Player> {
     // pid) should come back as host if they left as host — hasHost()
     // below is what lets a DIFFERENT player claim the role if the
     // original host never returns.
-    // In the lobby the seat is only removed if they don't come back soon
+    // The seat is only given up if they stay away for several minutes
     // (see GameServer), so a phone blinking offline keeps its place.
     player.connectionId = null;
     player.connected = false;
-    if (this.phase === "lobby") this.removeFromLobbyLater(pid);
     this.broadcastPlayers();
     this.checkAllSubmitted();
   }
@@ -207,7 +206,9 @@ export default class Telestrations extends GameServer<Player> {
     if (this.phase !== "lobby") return;
     if (this.players.size < MIN_PLAYERS || this.players.size > MAX_PLAYERS) return;
 
-    const everyoneElseReady = [...this.players.values()].filter((p) => !p.isHost).every((p) => p.ready);
+    // Someone whose phone is locked doesn't hold up the start; they keep
+    // their seat and are dealt in all the same.
+    const everyoneElseReady = [...this.players.values()].filter((p) => !p.isHost && p.connected).every((p) => p.ready);
     if (!everyoneElseReady) return;
 
     this.playerOrder = [...this.players.keys()];
@@ -425,11 +426,9 @@ export default class Telestrations extends GameServer<Player> {
     this.round = 0;
     this.submittedIds = new Set();
     this.drafts = new Map();
-    // Anyone who never came back by the time the host resets doesn't
+    // Anyone who has been gone for minutes by the time the host resets doesn't
     // linger in the next lobby.
-    for (const [id, p] of this.players) {
-      if (!p.connected) this.players.delete(id);
-    }
+    this.dropAwayPlayers();
     for (const p of this.players.values()) {
       p.ready = false;
       p.submitted = false;

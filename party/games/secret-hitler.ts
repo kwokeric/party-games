@@ -88,11 +88,10 @@ export default class SecretHitler extends GameServer<Player> {
     // longer the current connection for this seat.
     if (!player || player.connectionId !== connection.id) return;
 
-    // In the lobby the seat is only removed if they don't come back soon
+    // The seat is only given up if they stay away for several minutes
     // (see GameServer), so a phone blinking offline keeps its place.
     player.connectionId = null;
     player.connected = false;
-    if (this.phase === "lobby") this.removeFromLobbyLater(pid);
     this.broadcastPlayers();
     this.checkAllReady();
   }
@@ -154,7 +153,9 @@ export default class SecretHitler extends GameServer<Player> {
     const table = ROLE_TABLE[this.players.size];
     if (!table) return;
 
-    const everyoneElseReady = [...this.players.values()].filter((p) => !p.isHost).every((p) => p.ready);
+    // Someone whose phone is locked doesn't hold up the start; they keep
+    // their seat and are dealt in all the same.
+    const everyoneElseReady = [...this.players.values()].filter((p) => !p.isHost && p.connected).every((p) => p.ready);
     if (!everyoneElseReady) return;
 
     const roleById = dealRoles([...this.players.keys()]);
@@ -240,11 +241,9 @@ export default class SecretHitler extends GameServer<Player> {
     if (!host?.isHost) return;
 
     this.phase = "lobby";
-    // Anyone who never came back by the time the table resets doesn't
+    // Anyone who has been gone for minutes by the time the table resets doesn't
     // linger in the next lobby.
-    for (const [id, p] of this.players) {
-      if (!p.connected) this.players.delete(id);
-    }
+    this.dropAwayPlayers();
     for (const p of this.players.values()) {
       p.role = null;
       p.ready = false;

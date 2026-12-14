@@ -1,7 +1,8 @@
 import { Server, type Connection } from "partyserver";
+import { AwayTracker } from "./seats";
 
-// Shared base for every game party. It adds three things on top of
-// partyserver's Server, so a flaky phone connection doesn't end someone's game:
+// Shared base for every game party. It adds these on top of partyserver's
+// Server, so a flaky phone connection doesn't end someone's game:
 //
 // 1. State survives the room being evicted. Durable Objects keep game state
 //    in memory only while something is connected. At a party, every phone
@@ -11,17 +12,22 @@ import { Server, type Connection } from "partyserver";
 //    `persistKeys` are saved to storage shortly after every connect, close,
 //    message and alarm, and restored in onStart.
 //
-// 2. A brief drop in the lobby doesn't remove the player. They're shown as
-//    disconnected and only removed if they haven't come back after
-//    LOBBY_GRACE_MS, so a phone that blinks offline keeps its seat, its ready
-//    state and its host badge.
+// 2. A dropped connection doesn't cost the player their seat. They're shown
+//    as away, and the seat is only given up once they've been gone for
+//    SEAT_GRACE_MS (see seats.ts): in the lobby by the sweep below, and
+//    otherwise when a game calls dropAwayPlayers() as a new game or round
+//    starts. So a locked phone keeps its seat, ready state and host badge,
+//    and gets dealt into the next round.
 //
 // 3. It answers the client's "ping" heartbeat (see src/shared/connection.ts),
 //    which is how a phone that just woke up notices its socket silently died.
 //    The heartbeat also works the other way: a connection that has sent
 //    nothing for STALE_CONNECTION_MS (a phone that died or slept without
 //    closing its socket) is treated as closed, so "wait for everyone" checks
-//    stop waiting on someone who isn't there.
+//    stop waiting on someone who isn't there. Before that, a quiet
+//    connection is sent a "ping" of its own, which the page answers from
+//    its message handler: background tabs throttle the client's heartbeat
+//    timer, but still answer, so they aren't cut off for being slow.
 //
 // 4. Timers don't depend on the alarm alone. Every connect starts with the
 //    server's clock, so countdowns on phones whose clocks are off still hit
@@ -30,9 +36,10 @@ import { Server, type Connection } from "partyserver";
 //    has passed, the game's onAlarm runs right away instead of waiting on a
 //    late alarm. Each deadline is handled once, whichever arrives first.
 
-const LOBBY_GRACE_MS = 20_000;
 // Clients ping every 15s while their page is running.
 const STALE_CONNECTION_MS = 45_000;
+// A connection quiet this long is pinged by the server on each sweep.
+const PROBE_AFTER_MS = 20_000;
 const STALE_SWEEP_MS = 10_000;
 // A "time-up" may arrive slightly before the deadline when the client's
 // clock estimate is a little off.
@@ -70,9 +77,11 @@ export abstract class GameServer<P extends SeatLike = SeatLike> extends Server {
   abstract persistKeys: string[];
 
   #saveTimer: ReturnType<typeof setTimeout> | null = null;
-  #lobbyTimers = new Map<string, ReturnType<typeof setTimeout>>();
-  // Last time each live connection sent anything, by connection id.
-  #lastSeen = new Map<string, number>();
+  #away = new AwayTracker();
+  // Each live connection and the last time it sent anything, by connection
+  // id. The connection is kept here too: partyserver forgets one that
+  // errors, and the sweep still needs it to close the player's seat.
+  #live = new Map<string, { connection: Connection; seen: number }>();
   #sweepTimer: ReturnType<typeof setInterval> | null = null;
   // The roundEndsAt deadline whose timeout has already run.
   #handledDeadline = 0;
@@ -85,19 +94,25 @@ export abstract class GameServer<P extends SeatLike = SeatLike> extends Server {
     // methods, which is what partyserver calls through `this`.)
     const self = this as any;
 
+    // The games flip `connected` before their first await, so the away
+    // times can be updated as soon as their handler returns.
     const originalOnConnect = self.onConnect.bind(this);
     self.onConnect = (connection: Connection, ...rest: unknown[]) => {
       connection.send(JSON.stringify({ type: "clock", now: Date.now() }));
-      this.#lastSeen.set(connection.id, Date.now());
+      this.#live.set(connection.id, { connection, seen: Date.now() });
       this.#startSweep();
-      return this.#thenSave(originalOnConnect(connection, ...rest));
+      const result = originalOnConnect(connection, ...rest);
+      this.#away.update(this.players, Date.now());
+      return this.#thenSave(result);
     };
 
     const originalOnClose = self.onClose.bind(this);
     self.onClose = (connection: Connection, ...rest: unknown[]) => {
-      this.#lastSeen.delete(connection.id);
-      if (this.#lastSeen.size === 0) this.#stopSweep();
-      return this.#thenSave(originalOnClose(connection, ...rest));
+      this.#live.delete(connection.id);
+      if (this.#live.size === 0) this.#stopSweep();
+      const result = originalOnClose(connection, ...rest);
+      this.#away.update(this.players, Date.now());
+      return this.#thenSave(result);
     };
 
     const originalOnAlarm = self.onAlarm.bind(this);
@@ -105,11 +120,14 @@ export abstract class GameServer<P extends SeatLike = SeatLike> extends Server {
 
     const originalOnMessage = self.onMessage.bind(this);
     self.onMessage = (connection: Connection, message: unknown) => {
-      this.#lastSeen.set(connection.id, Date.now());
+      const live = this.#live.get(connection.id);
+      if (live) live.seen = Date.now();
       if (message === "ping") {
         connection.send("pong");
         return;
       }
+      // The answer to the sweep's ping.
+      if (message === "pong") return;
       if (message === "time-up") {
         return this.#thenSave(this.#runTimeout(originalOnAlarm, true));
       }
@@ -141,22 +159,32 @@ export abstract class GameServer<P extends SeatLike = SeatLike> extends Server {
   // close event can take minutes to arrive. Treat a connection that has
   // gone quiet past STALE_CONNECTION_MS as closed: run onClose for it now
   // (a late real close is then ignored, since the games look connections
-  // up by id and it'll be gone) and drop the socket.
+  // up by id and it'll be gone) and drop the socket. A connection that's
+  // only been quiet a while gets a ping, so a page that's alive answers.
+  // In the lobby, the sweep also gives up seats that have been away too
+  // long.
   #startSweep() {
     if (this.#sweepTimer) return;
     this.#sweepTimer = setInterval(() => {
-      const cutoff = Date.now() - STALE_CONNECTION_MS;
-      for (const [id, seen] of this.#lastSeen) {
-        if (seen > cutoff) continue;
-        const connection = this.getConnection(id);
-        this.#lastSeen.delete(id);
-        if (!connection) continue;
-        try {
-          connection.close(4000, "stale");
-        } catch {}
-        (this as any).onClose(connection, 4000, "stale", false);
+      const now = Date.now();
+      for (const { connection, seen } of [...this.#live.values()]) {
+        const quiet = now - seen;
+        if (quiet >= STALE_CONNECTION_MS) {
+          try {
+            connection.close(4000, "stale");
+          } catch {}
+          (this as any).onClose(connection, 4000, "stale", false);
+        } else if (quiet >= PROBE_AFTER_MS) {
+          try {
+            connection.send("ping");
+          } catch {}
+        }
       }
-      if (this.#lastSeen.size === 0) this.#stopSweep();
+      if (this.phase === "lobby" && this.dropAwayPlayers()) {
+        this.broadcastPlayers();
+        this.scheduleSave();
+      }
+      if (this.#live.size === 0) this.#stopSweep();
     }, STALE_SWEEP_MS);
   }
 
@@ -192,11 +220,11 @@ export abstract class GameServer<P extends SeatLike = SeatLike> extends Server {
     }
     // Every socket died with the old instance. Seats stay, marked
     // disconnected, so returning players re-attach by their pid.
-    for (const [pid, player] of this.players) {
+    for (const player of this.players.values()) {
       player.connected = false;
       player.connectionId = null;
-      if (this.phase === "lobby") this.removeFromLobbyLater(pid);
     }
+    this.#away.update(this.players, Date.now());
   }
 
   scheduleSave() {
@@ -235,22 +263,15 @@ export abstract class GameServer<P extends SeatLike = SeatLike> extends Server {
   }
 
   /**
-   * Call from onClose instead of deleting a lobby player outright. The seat
-   * shows as disconnected and is only removed if they're still gone after
-   * the grace period and the game hasn't started.
+   * Removes the players who have been away for SEAT_GRACE_MS or more, and
+   * returns whether anyone was removed. Call it as a game or round starts
+   * or the table goes back to the lobby, instead of removing everyone
+   * who's disconnected at that moment: a player whose phone is only locked
+   * keeps their seat and is dealt in. The caller broadcasts the change.
    */
-  removeFromLobbyLater(pid: string) {
-    clearTimeout(this.#lobbyTimers.get(pid));
-    this.#lobbyTimers.set(
-      pid,
-      setTimeout(() => {
-        this.#lobbyTimers.delete(pid);
-        const player = this.players.get(pid);
-        if (this.phase !== "lobby" || !player || player.connected) return;
-        this.players.delete(pid);
-        this.broadcastPlayers();
-        this.scheduleSave();
-      }, LOBBY_GRACE_MS)
-    );
+  dropAwayPlayers(): boolean {
+    const gone = this.#away.expired(this.players, Date.now());
+    for (const pid of gone) this.players.delete(pid);
+    return gone.length > 0;
   }
 }

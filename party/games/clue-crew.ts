@@ -189,7 +189,6 @@ export default class ClueCrew extends GameServer<Player> {
 
     player.connectionId = null;
     player.connected = false;
-    if (this.phase === "lobby") this.removeFromLobbyLater(pid);
     this.broadcastState();
     return this.armAbsentAlarm();
   }
@@ -350,19 +349,13 @@ export default class ClueCrew extends GameServer<Player> {
     return null;
   }
 
-  // Anyone still away when a game starts or ends doesn't carry over.
-  dropDisconnected() {
-    for (const [id, p] of this.players) {
-      if (!p.connected) this.players.delete(id);
-    }
-  }
 
   // ---- The game ---------------------------------------------------------
 
   async start(connection: Connection) {
     const host = this.playerFor(connection);
     if (!host?.isHost || this.phase !== "lobby" || this.startProblem()) return;
-    this.dropDisconnected();
+    this.dropAwayPlayers();
 
     const list = WORD_LISTS.find((l) => l.id === this.settings.wordList) ?? WORD_LISTS[0];
     this.firstTeam = Math.random() < 0.5 ? "blue" : "orange";
@@ -470,7 +463,7 @@ export default class ClueCrew extends GameServer<Player> {
     // The game's clue-givers stay picked for the next game.
     this.clueGiverPicks = { ...this.gameClueGivers };
     this.phase = "lobby";
-    this.dropDisconnected();
+    this.dropAwayPlayers();
     this.board = [];
     this.found = new Set();
     this.clue = null;

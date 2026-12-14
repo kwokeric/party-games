@@ -15,6 +15,8 @@
 
 const HEARTBEAT_MS = 15_000;
 const PONG_TIMEOUT_MS = 5_000;
+// Back from the background after this long, redial instead of checking.
+const REDIAL_AFTER_HIDDEN_MS = 15_000;
 const BACKOFF_MS = [500, 1000, 2000, 3000, 5000];
 // Don't flash the banner for drops that recover almost instantly.
 const BANNER_DELAY_MS = 1200;
@@ -160,6 +162,15 @@ export function connectGame({ party, room, params = {}, onMessage, onStatus }: C
       if (pongTimer) clearTimeout(pongTimer);
       pongTimer = null;
       if (event.data === "pong") return;
+      // The server checking on a quiet connection. This answers from the
+      // message handler, which still runs in a background tab whose timers
+      // (and so the heartbeat) are throttled.
+      if (event.data === "ping") {
+        try {
+          socket.send("pong");
+        } catch {}
+        return;
+      }
       let data;
       try {
         data = JSON.parse(event.data);
@@ -241,22 +252,34 @@ export function connectGame({ party, room, params = {}, onMessage, onStatus }: C
 
   // Coming back to the tab (unlocking the phone, switching back from
   // another app) or getting the network back: don't wait for the backoff
-  // timer or the next heartbeat.
-  function wake() {
-    if (document.visibilityState === "hidden") return;
-    if (ws && ws.readyState === WebSocket.OPEN) {
-      checkAlive();
-    } else if (!ws || ws.readyState !== WebSocket.CONNECTING) {
-      failedAttempts = 0;
-      open();
+  // timer or the next heartbeat. After a while in the background, or on a
+  // network change, the socket is almost always dead even when it claims
+  // to be open, so dial a fresh one rather than spend PONG_TIMEOUT_MS
+  // finding that out. The server moves the seat to the new connection.
+  let hiddenAt = document.visibilityState === "hidden" ? Date.now() : 0;
+  function wake(fresh = false) {
+    if (document.visibilityState === "hidden") {
+      if (!hiddenAt) hiddenAt = Date.now();
+      return;
     }
+    if (hiddenAt && Date.now() - hiddenAt >= REDIAL_AFTER_HIDDEN_MS) fresh = true;
+    hiddenAt = 0;
+    if (ws && ws.readyState === WebSocket.CONNECTING) return;
+    if (ws && ws.readyState === WebSocket.OPEN && !fresh) {
+      checkAlive();
+      return;
+    }
+    failedAttempts = 0;
+    reconnectNow();
   }
+  const onVisibility = () => wake();
+  const onOnline = () => wake(true);
   function onPageShow(event: PageTransitionEvent) {
-    if (event.persisted) wake();
+    if (event.persisted) wake(true);
   }
-  document.addEventListener("visibilitychange", wake);
-  window.addEventListener("online", wake);
-  window.addEventListener("focus", wake);
+  document.addEventListener("visibilitychange", onVisibility);
+  window.addEventListener("online", onOnline);
+  window.addEventListener("focus", onVisibility);
   window.addEventListener("pageshow", onPageShow);
 
   open();
@@ -293,9 +316,9 @@ export function connectGame({ party, room, params = {}, onMessage, onStatus }: C
       if (reconnectTimer) clearTimeout(reconnectTimer);
       for (const t of timeUpTimers) clearTimeout(t);
       stopHeartbeat();
-      document.removeEventListener("visibilitychange", wake);
-      window.removeEventListener("online", wake);
-      window.removeEventListener("focus", wake);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("focus", onVisibility);
       window.removeEventListener("pageshow", onPageShow);
       const old = ws;
       ws = null;

@@ -118,11 +118,10 @@ export default class MatchTheColor extends GameServer<Player> {
     // longer the current connection for this seat.
     if (!player || player.connectionId !== connection.id) return;
 
-    // In the lobby the seat is only removed if they don't come back soon
+    // The seat is only given up if they stay away for several minutes
     // (see GameServer), so a phone blinking offline keeps its place.
     player.connectionId = null;
     player.connected = false;
-    if (this.phase === "lobby") this.removeFromLobbyLater(pid);
     this.broadcastPlayers();
     this.checkAllLocked();
     this.checkAllReady();
@@ -342,11 +341,9 @@ export default class MatchTheColor extends GameServer<Player> {
       if (this.roundNumber >= this.maxRounds) this.finishGame();
       else this.beginRound();
     } else if (this.phase === "final") {
-      // Anyone who never came back by the time the group votes for a
+      // Anyone who has been gone for minutes by the time the group votes for a
       // rematch doesn't get carried into the new tournament.
-      for (const [id, p] of this.players) {
-        if (!p.connected) this.players.delete(id);
-      }
+      this.dropAwayPlayers();
       for (const p of this.players.values()) {
         p.totalScore = 0;
         p.roundScores = [];

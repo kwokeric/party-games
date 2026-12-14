@@ -163,7 +163,7 @@ function TeamColumn({ team, room, me, send }: { team: Team; room: Room; me: Play
                 <span className="cc-member-text">
                   <span className="cc-member-name">
                     {p.name}
-                    {(left || p.id === me?.id) && <span className="lobby-player-note">{left ? " (left)" : " (you)"}</span>}
+                    {(left || p.id === me?.id) && <span className="lobby-player-note">{left ? " (away)" : " (you)"}</span>}
                   </span>
                   {(p.id === clueGiverId || p.isHost) && (
                     <span className="cc-member-tags">

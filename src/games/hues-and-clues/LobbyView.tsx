@@ -33,7 +33,7 @@ export function LobbyView({ table, phase, minPlayers, maxPlayers, settings, chan
   const amHost = me?.isHost ?? false;
   const count = players.length;
   const inRange = count >= minPlayers && count <= maxPlayers;
-  const everyoneElseReady = players.filter((p) => !p.isHost).every((p) => p.ready);
+  const everyoneElseReady = players.filter((p) => !p.isHost && p.connected).every((p) => p.ready);
 
   // Someone who joins mid-game waits here with no buttons until it ends.
   let hint = "";

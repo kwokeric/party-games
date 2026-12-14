@@ -19,7 +19,7 @@ export function LobbyView({ room, state, table, send, changeSettings }: Props) {
 
   const inRange = count >= minPlayers && count <= maxPlayers;
   const hasCategories = settings.categories.length > 0;
-  const allReady = players.filter((p) => !p.isHost).every((p) => p.ready);
+  const allReady = players.filter((p) => !p.isHost && p.connected).every((p) => p.ready);
   const iAmReady = me?.ready ?? false;
 
   let hint = "";
