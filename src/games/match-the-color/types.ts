@@ -20,6 +20,8 @@ export type Round = {
   target: Target;
   durationMs: number | null;
   endsAt: number | null;
+  /** This player's color to start from: their own random start, or where they'd got to before reconnecting. */
+  start: Hsb | null;
 };
 
 export type Result = Hsb & { id: string; name: string; score: number };

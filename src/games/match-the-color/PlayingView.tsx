@@ -2,8 +2,11 @@ import { useEffect, useState, type CSSProperties } from "react";
 import { ConnectionStatus, CountdownRing, CtaNote, PlayTopbar, PlayView, RoundTrack } from "../../shared/Play";
 import type { GameConnection } from "../../shared/useGameConnection";
 import { Walker } from "./Chameleon";
-import { rgbCss, START_COLOR, type Hsb } from "./rules";
+import { rgbCss, type Hsb } from "./rules";
 import type { Player, Round } from "./types";
+
+/** Only for a round message from an older server, which sent no start. */
+const FALLBACK_START: Hsb = { h: 125, s: 65, b: 70 };
 
 type Props = {
   connection: GameConnection;
@@ -13,16 +16,18 @@ type Props = {
 
 export function PlayingView({ connection, round, players }: Props) {
   const { room, send, status } = connection;
-  const [color, setColor] = useState<Hsb>(START_COLOR);
+  // The server picks each player's start, so it already has this color.
+  const [color, setColor] = useState<Hsb>(round.start ?? FALLBACK_START);
   const [locked, setLocked] = useState(false);
   // Rex stops walking once this player locks in or time runs out.
   const [timeUp, setTimeUp] = useState(false);
 
-  // Every round starts from the same green, so the server's copy of this
-  // player's color starts there too.
+  // Dragging a slider shouldn't scroll the page instead, so the page
+  // stays put for the whole round.
   useEffect(() => {
-    send({ type: "color", ...START_COLOR });
-  }, [send]);
+    document.documentElement.classList.add("mtc-no-scroll");
+    return () => document.documentElement.classList.remove("mtc-no-scroll");
+  }, []);
 
   function change(patch: Partial<Hsb>) {
     if (locked) return;
@@ -111,6 +116,19 @@ function Slider({
   style?: CSSProperties;
   onChange: (value: number) => void;
 }) {
+  // Swells the handle while a finger or the mouse is holding it.
+  const [dragging, setDragging] = useState(false);
+  useEffect(() => {
+    if (!dragging) return;
+    const stop = () => setDragging(false);
+    window.addEventListener("pointerup", stop);
+    window.addEventListener("pointercancel", stop);
+    return () => {
+      window.removeEventListener("pointerup", stop);
+      window.removeEventListener("pointercancel", stop);
+    };
+  }, [dragging]);
+
   return (
     <div className="slider-row">
       <div className="slider-head">
@@ -129,6 +147,8 @@ function Slider({
         aria-label={label}
         disabled={disabled}
         style={style}
+        className={dragging ? "is-dragging" : undefined}
+        onPointerDown={() => !disabled && setDragging(true)}
         onChange={(e) => onChange(Number(e.target.value))}
       />
     </div>

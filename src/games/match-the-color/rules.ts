@@ -14,9 +14,34 @@ export const DURATION_STEP_MS = 5_000;
 
 export type Hsb = { h: number; s: number; b: number };
 
-// Every round starts here: a neutral green chameleon, independent of
-// wherever a player left their sliders last round.
-export const START_COLOR: Hsb = { h: 125, s: 65, b: 70 };
+// Each player starts each round from their own random color. Starts stay
+// clear of very dark or washed-out colors, where the hue slider barely
+// shows, and can't be close to the target (a free round) or to another
+// player's start.
+export const START_SATURATION = { min: 25, max: 95 };
+export const START_BRIGHTNESS = { min: 30, max: 95 };
+/** The most a start may already score against the target. */
+export const MAX_START_SCORE = 75;
+/** The most two players' starts may score against each other. */
+export const MAX_START_SIMILARITY = 85;
+
+export function randomStartColors(count: number, target: Hsb, random: () => number = Math.random): Hsb[] {
+  const between = ({ min, max }: { min: number; max: number }) => min + Math.floor(random() * (max - min + 1));
+  const starts: Hsb[] = [];
+  for (let i = 0; i < count; i++) {
+    let pick: Hsb = { h: 0, s: 0, b: 0 };
+    // Only a full table with an unlucky draw runs out of tries; then the
+    // last pick is used even if it's a little close to someone else's.
+    for (let attempt = 0; attempt < 200; attempt++) {
+      pick = { h: Math.floor(random() * 360), s: between(START_SATURATION), b: between(START_BRIGHTNESS) };
+      if (scoreColor(pick, target) > MAX_START_SCORE) continue;
+      if (starts.some((other) => scoreColor(pick, other) > MAX_START_SIMILARITY)) continue;
+      break;
+    }
+    starts.push(pick);
+  }
+  return starts;
+}
 
 export function hsbToRgb({ h, s, b }: Hsb): [number, number, number] {
   const sat = s / 100;

@@ -12,8 +12,8 @@ import {
   MAX_ROUNDS_LIMIT,
   MIN_ROUND_DURATION_MS,
   MIN_ROUNDS,
+  randomStartColors,
   scoreColor,
-  START_COLOR,
   type Hsb,
 } from "../../src/games/match-the-color/rules";
 
@@ -85,7 +85,8 @@ export default class MatchTheColor extends GameServer<Player> {
         connected: true,
         name: requestedName || `Player ${this.players.size + 1}`,
         isHost,
-        color: { ...START_COLOR },
+        // Someone joining mid-round gets a start of their own too.
+        color: randomStartColors(1, this.target ?? { h: 0, s: 0, b: 0 })[0],
         locked: false,
         ready: false,
         totalScore: 0,
@@ -211,8 +212,9 @@ export default class MatchTheColor extends GameServer<Player> {
     this.target = pickTarget();
     this.phase = "playing";
     this.roundEndsAt = this.roundDurationMs ? Date.now() + this.roundDurationMs : 0;
-    for (const p of this.players.values()) {
-      p.color = { ...START_COLOR };
+    const starts = randomStartColors(this.players.size, this.target);
+    for (const [i, p] of [...this.players.values()].entries()) {
+      p.color = starts[i];
       p.locked = false;
       p.ready = false;
     }
@@ -233,8 +235,15 @@ export default class MatchTheColor extends GameServer<Player> {
   }
 
   broadcastRoundStart() {
+    for (const connection of this.getConnections()) this.sendRoundStartTo(connection);
+  }
+
+  // Each player gets the round with their own color: their random start
+  // when the round begins, or wherever they'd got to if they reconnect.
+  sendRoundStartTo(connection: Connection) {
     if (!this.target) return;
-    this.broadcast(
+    const player = this.playerFor(connection);
+    connection.send(
       JSON.stringify({
         type: "round-start",
         roundNumber: this.roundNumber,
@@ -242,6 +251,7 @@ export default class MatchTheColor extends GameServer<Player> {
         target: this.target,
         durationMs: this.roundDurationMs,
         endsAt: this.roundEndsAt || null,
+        start: player?.color ?? null,
       })
     );
   }
@@ -401,18 +411,7 @@ export default class MatchTheColor extends GameServer<Player> {
     if (this.phase === "lobby" || !this.target) return;
     const target = this.target;
 
-    if (this.phase === "playing") {
-      connection.send(
-        JSON.stringify({
-          type: "round-start",
-          roundNumber: this.roundNumber,
-          maxRounds: this.maxRounds,
-          target,
-          durationMs: this.roundDurationMs,
-          endsAt: this.roundEndsAt || null,
-        })
-      );
-    }
+    if (this.phase === "playing") this.sendRoundStartTo(connection);
 
     if (this.phase === "reveal") {
       const results = [...this.players.values()]

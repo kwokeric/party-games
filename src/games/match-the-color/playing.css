@@ -73,6 +73,8 @@
 .playing-stage {
   position: relative;
   height: 230px;
+  /* Shorter on short phones, so the round fits without scrolling. */
+  height: clamp(120px, calc(100dvh - 530px), 230px);
   border-radius: 16px;
   overflow: hidden;
   background: var(--target-color, #e0648a);
@@ -182,13 +184,13 @@
 }
 
 .play-view .sliders {
-  gap: 14px;
+  gap: 18px;
 }
 
 .slider-row {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 2px;
 }
 
 .slider-head {
@@ -204,51 +206,101 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The input is a tall, invisible touch area; the colored track and the
+   handle are drawn inside it, so a thumb landing a little above or below
+   the stripe still grabs it. */
 .sliders input[type="range"] {
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
-  height: 14px;
+  height: 52px;
   margin: 0;
-  border-radius: 999px;
+  background: transparent;
   outline: none;
   cursor: pointer;
+  touch-action: none;
+}
+
+.sliders input[type="range"]::-webkit-slider-runnable-track {
+  height: 18px;
+  border-radius: 999px;
+  background: var(--track);
+}
+
+.sliders input[type="range"]::-moz-range-track {
+  height: 18px;
+  border-radius: 999px;
+  background: var(--track);
 }
 
 .sliders input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
-  width: 26px;
-  height: 26px;
+  width: 38px;
+  height: 38px;
+  margin-top: -10px;
   border-radius: 50%;
   background: #ffffff;
   border: 3px solid var(--pv-ink);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
   cursor: grab;
-}
-
-.sliders input[type="range"]:disabled::-webkit-slider-thumb {
-  border-color: rgba(0, 0, 0, 0.35);
+  transition: transform 0.12s ease-out, box-shadow 0.12s ease-out;
 }
 
 .sliders input[type="range"]::-moz-range-thumb {
-  width: 26px;
-  height: 26px;
+  width: 38px;
+  height: 38px;
   box-sizing: border-box;
   border-radius: 50%;
   background: #ffffff;
   border: 3px solid var(--pv-ink);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
   cursor: grab;
+  transition: transform 0.12s ease-out, box-shadow 0.12s ease-out;
+}
+
+/* While a finger is on it, the handle swells so it shows past the finger. */
+.sliders input[type="range"].is-dragging::-webkit-slider-thumb {
+  transform: scale(1.3);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  cursor: grabbing;
+}
+
+.sliders input[type="range"].is-dragging::-moz-range-thumb {
+  transform: scale(1.3);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  cursor: grabbing;
+}
+
+.sliders input[type="range"]:disabled::-webkit-slider-thumb {
+  border-color: rgba(0, 0, 0, 0.35);
+}
+
+.sliders input[type="range"]:disabled::-moz-range-thumb {
+  border-color: rgba(0, 0, 0, 0.35);
 }
 
 #hue-slider {
-  background: linear-gradient(to right, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000);
+  --track: linear-gradient(to right, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000);
 }
 
 #sat-slider {
-  background: linear-gradient(to right, #ffffff, var(--hue-pure, #00ff00));
+  --track: linear-gradient(to right, #ffffff, var(--hue-pure, #00ff00));
 }
 
 #bri-slider {
-  background: linear-gradient(to right, #000000, var(--hue-sat, #00ff00));
+  --track: linear-gradient(to right, #000000, var(--hue-sat, #00ff00));
+}
+
+/* On phones the page doesn't scroll at all during a round (see
+   PlayingView), so a drag on a slider can never turn into a scroll.
+   Everything fits on one screen: the stage gives up height on short
+   phones. On wider screens the sliders alone block scrolling. */
+@media (max-width: 720px) {
+  html.mtc-no-scroll,
+  html.mtc-no-scroll body {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: none;
+  }
 }

@@ -7,8 +7,12 @@ import {
   MAX_ROUND_DURATION_MS,
   MAX_ROUNDS_LIMIT,
   MIN_ROUND_DURATION_MS,
+  MAX_START_SCORE,
+  MAX_START_SIMILARITY,
   MIN_ROUNDS,
-  START_COLOR,
+  randomStartColors,
+  START_BRIGHTNESS,
+  START_SATURATION,
   hsbToRgb,
   rgbCss,
   scoreColor,
@@ -38,10 +42,41 @@ describe("colors", () => {
     const bad = colors.filter((c) => !(c.h >= 0 && c.h < 360 && c.s >= 0 && c.s <= 100 && c.b >= 0 && c.b <= 100));
     expect(bad.map((c) => c.name)).toEqual([]);
   });
+});
 
-  // A target that already matches the starting chameleon would be a free round.
-  it("each start well away from the starting color", () => {
-    expect(colors.filter((c) => scoreColor(START_COLOR, c) > 90).map((c) => c.name)).toEqual([]);
+describe("randomStartColors", () => {
+  it("gives every player a start, in range", () => {
+    for (const target of colors) {
+      const starts = randomStartColors(8, target);
+      expect(starts).toHaveLength(8);
+      for (const { h, s, b } of starts) {
+        expect(Number.isInteger(h) && h >= 0 && h < 360).toBe(true);
+        expect(s >= START_SATURATION.min && s <= START_SATURATION.max).toBe(true);
+        expect(b >= START_BRIGHTNESS.min && b <= START_BRIGHTNESS.max).toBe(true);
+      }
+    }
+  });
+
+  // A start that already matches the target would be a free round.
+  it("keeps every start away from the target", () => {
+    for (const target of colors) {
+      for (const start of randomStartColors(8, target)) expect(scoreColor(start, target)).toBeLessThanOrEqual(MAX_START_SCORE);
+    }
+  });
+
+  it("gives each player a clearly different start", () => {
+    for (const target of colors) {
+      const starts = randomStartColors(8, target);
+      for (const [i, a] of starts.entries()) {
+        for (const b of starts.slice(i + 1)) expect(scoreColor(a, b)).toBeLessThanOrEqual(MAX_START_SIMILARITY);
+      }
+    }
+  });
+
+  it("is random from round to round", () => {
+    const target = colors[0];
+    const picks = new Set(Array.from({ length: 20 }, () => JSON.stringify(randomStartColors(1, target)[0])));
+    expect(picks.size).toBeGreaterThan(15);
   });
 });
 
