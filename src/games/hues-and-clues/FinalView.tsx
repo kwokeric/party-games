@@ -1,4 +1,3 @@
-import { goHome } from "../../shared/Lobby";
 import { PlayView } from "../../shared/Play";
 import { Podium } from "../../shared/Results";
 import { NextGameCard, timeChip } from "../../shared/TournamentSettings";
@@ -24,9 +23,6 @@ export function FinalView({ table, standings, settings }: { table: Table; standi
 
   const buttons = (
     <>
-      <button className="play-btn is-secondary" type="button" onClick={goHome}>
-        Leave
-      </button>
       <button className="play-btn" type="button" disabled={ready.isReady} onClick={ready.press}>
         {ready.meReady ? ready.readyText : ready.isReady ? "Waiting…" : "Play again"}
       </button>

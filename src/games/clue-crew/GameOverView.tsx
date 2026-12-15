@@ -1,5 +1,4 @@
 import { playerTilt } from "../../shared/Avatar";
-import { goHome } from "../../shared/Lobby";
 import { CtaNote, PlayView } from "../../shared/Play";
 import { NextGameCard, timeChip } from "../../shared/TournamentSettings";
 import type { GameConnection } from "../../shared/useGameConnection";
@@ -42,21 +41,13 @@ export function GameOverView({ table, connection, game, settings, wordListName }
         onChange={() => table.send({ type: "back-to-lobby" })}
       />
       <div className="play-cta-row">
-        <button className="play-btn is-secondary" type="button" onClick={goHome}>
-          Leave
-        </button>
         <button className="play-btn cc-again-btn" type="button" onClick={() => table.send({ type: "play-again" })}>
           Play again
         </button>
       </div>
     </div>
   ) : (
-    <>
-      <button className="play-btn is-secondary" type="button" onClick={goHome}>
-        Leave
-      </button>
-      <CtaNote strong="Nice game!" text={`Waiting for ${host?.name ?? "the host"} to start the next one`} />
-    </>
+    <CtaNote strong="Nice game!" text={`Waiting for ${host?.name ?? "the host"} to start the next one`} />
   );
 
   const myTeam = table.me?.team;

@@ -1,5 +1,4 @@
 import { avatarColor } from "../../shared/Avatar";
-import { goHome } from "../../shared/Lobby";
 import { PlayTopbar, PlayView } from "../../shared/Play";
 import { Podium, ResultRow } from "../../shared/Results";
 import { NextGameCard, tournamentChips, type TournamentSettings } from "../../shared/TournamentSettings";
@@ -23,9 +22,6 @@ export function FinalView({ room, final, players, myId, settings, send }: Props)
 
   const buttons = (
     <>
-      <button className="play-btn is-secondary" type="button" onClick={goHome}>
-        Leave
-      </button>
       <button className="play-btn" type="button" disabled={me?.ready} onClick={() => send({ type: "ready" })}>
         {me?.ready ? "Waiting…" : "Play again"}
       </button>
