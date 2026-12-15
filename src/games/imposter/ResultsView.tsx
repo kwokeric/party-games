@@ -1,4 +1,5 @@
 import { PlayTopbar, PlayView } from "../../shared/Play";
+import { NextGameCard } from "../../shared/TournamentSettings";
 import type { Table } from "./table";
 import type { Results, RoomState } from "./types";
 import { useFitText } from "./useFitText";
@@ -26,24 +27,32 @@ export function ResultsView({ room, state, results, table, send }: Props) {
   else detail = `Most votes went to ${nameOf(votedOutId)}, who was in on the word.`;
 
   const connectedCount = state.players.filter((p) => p.connected).length;
+  const { imposterCount, imposterHint, categories } = state.settings;
+  const chosen = state.categories.filter((c) => categories.includes(c.id));
+  const nextGame = [
+    `${imposterCount} imposter${imposterCount === 1 ? "" : "s"}`,
+    imposterHint ? "Hint on" : "No hint",
+    chosen.length === state.categories.length ? "All categories" : chosen.length === 1 ? chosen[0].name : `${chosen.length} categories`,
+  ];
 
   return (
     <PlayView
+      className={amHost ? "has-tall-cta" : undefined}
       cta={
         amHost ? (
-          <>
-            <button className="play-btn is-secondary" type="button" onClick={() => send({ type: "reset" })}>
-              Lobby
-            </button>
-            <button
-              className="play-btn"
-              type="button"
-              disabled={connectedCount < state.minPlayers || connectedCount > state.maxPlayers}
-              onClick={() => send({ type: "play-again" })}
-            >
-              Play again
-            </button>
-          </>
+          <div className="play-cta-stack">
+            <NextGameCard chips={nextGame} onChange={() => send({ type: "reset" })} />
+            <div className="play-cta-row">
+              <button
+                className="play-btn"
+                type="button"
+                disabled={connectedCount < state.minPlayers || connectedCount > state.maxPlayers}
+                onClick={() => send({ type: "play-again" })}
+              >
+                Play again
+              </button>
+            </div>
+          </div>
         ) : (
           <p className="play-cta-note">
             <strong>Round over</strong>

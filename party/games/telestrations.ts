@@ -176,6 +176,8 @@ export default class Telestrations extends GameServer<Player> {
       this.saveDraft(connection, data.strokes);
     } else if (data.type === "reset") {
       this.resetToLobby(connection);
+    } else if (data.type === "back-to-lobby") {
+      this.backToLobby(connection);
     }
   }
 
@@ -420,6 +422,18 @@ export default class Telestrations extends GameServer<Player> {
       if (!everyoneElseReady) return;
     }
 
+    this.returnToLobby();
+  }
+
+  // The host's Change button on the results screen: straight back to the
+  // lobby to adjust settings, without waiting for everyone to press Play again.
+  backToLobby(connection: Connection) {
+    const host = this.playerFor(connection);
+    if (!host?.isHost || this.phase !== "results") return;
+    this.returnToLobby();
+  }
+
+  returnToLobby() {
     this.phase = "lobby";
     this.playerOrder = [];
     this.chains = [];

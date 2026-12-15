@@ -1,14 +1,17 @@
 import { useState } from "react";
 import { Avatar } from "../../shared/Avatar";
 import { CtaNote, PlayTopbar, PlayView } from "../../shared/Play";
+import { NextGameCard, timeChip } from "../../shared/TournamentSettings";
 import { StrokesCanvas } from "./StrokesCanvas";
-import type { ChainEntry, Player } from "./types";
+import type { ChainEntry, Player, Settings } from "./types";
 
 type Props = {
   room: string | null;
   chains: ChainEntry[][];
   players: Player[];
   myId: string | null;
+  /** What the next game would use, shown to the host with a way to change it. */
+  settings: Settings;
   send: (message: object) => void;
 };
 
@@ -17,7 +20,7 @@ const verb = (idx: number) => (idx === 0 ? "started with" : idx % 2 === 1 ? "dre
 // Every chain arrives at once, so each player pages through them at their
 // own pace. This screen also asks "play again?": everyone else presses Play
 // again once, and the host's button unlocks when they all have.
-export function ResultsView({ room, chains, players, myId, send }: Props) {
+export function ResultsView({ room, chains, players, myId, settings, send }: Props) {
   const [chainIndex, setChainIndex] = useState(0);
   const index = Math.min(chainIndex, Math.max(0, chains.length - 1));
   const entries = chains[index] ?? [];
@@ -42,21 +45,39 @@ export function ResultsView({ room, chains, players, myId, send }: Props) {
   else if (me?.ready) note = { strong: "Ready", text: `Waiting for ${hostName} to start…` };
   else note = { strong: `${readyCount} of ${others.length} ready`, text: "for another game" };
 
+  const buttons = (
+    <>
+      {others.length > 0 && <CtaNote {...note} />}
+      {amHost ? (
+        <button className="play-btn" type="button" disabled={!everyoneElseReady} onClick={() => send({ type: "reset" })}>
+          Play again
+        </button>
+      ) : (
+        <button className="play-btn" type="button" disabled={me?.ready} onClick={() => send({ type: "ready" })}>
+          {me?.ready ? "Waiting…" : "Play again"}
+        </button>
+      )}
+    </>
+  );
+  const nextGame = (
+    <NextGameCard
+      chips={[timeChip(settings.roundDurationMs, "round"), settings.difficulty === "easy" ? "Easy (one word)" : "Hard (two words)"]}
+      onChange={() => send({ type: "back-to-lobby" })}
+    />
+  );
+
   return (
     <PlayView
+      className={amHost ? "has-tall-cta" : undefined}
       cta={
-        <>
-          {others.length > 0 && <CtaNote {...note} />}
-          {amHost ? (
-            <button className="play-btn" type="button" disabled={!everyoneElseReady} onClick={() => send({ type: "reset" })}>
-              Play again
-            </button>
-          ) : (
-            <button className="play-btn" type="button" disabled={me?.ready} onClick={() => send({ type: "ready" })}>
-              {me?.ready ? "Waiting…" : "Play again"}
-            </button>
-          )}
-        </>
+        amHost ? (
+          <div className="play-cta-stack">
+            {nextGame}
+            <div className="play-cta-row">{buttons}</div>
+          </div>
+        ) : (
+          buttons
+        )
       }
     >
       <PlayTopbar title="Telestrations" subtitle="Every chain" room={room} />

@@ -70,7 +70,13 @@ export function App() {
     // A new key each step, so a half-typed clue or a pending tap never carries over.
     const step = `${game.currentTeam}|${game.phase}|${game.clueHistory.length}`;
     if (game.phase === "over") {
-      return <GameOverView table={table} connection={connection} game={game} />;
+      return <GameOverView
+          table={table}
+          connection={connection}
+          game={game}
+          settings={hostSettings.settings}
+          wordListName={room.wordLists.find((l) => l.id === hostSettings.settings.wordList)?.name ?? ""}
+        />;
     }
     if (myClueTeam) {
       return <ClueGiverView key={step} table={table} connection={connection} game={game} team={myClueTeam} />;

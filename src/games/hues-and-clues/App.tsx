@@ -148,7 +148,7 @@ export function App() {
     return <RevealView key={reveal.round} table={table} reveal={reveal} />;
   }
   if (view === "final") {
-    return <FinalView table={table} standings={standings} />;
+    return <FinalView table={table} standings={standings} settings={settings} />;
   }
   return <LobbyView table={table} phase={phase} {...range} settings={settings} changeSettings={changeSettings} />;
 }

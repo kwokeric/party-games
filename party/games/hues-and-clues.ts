@@ -206,7 +206,17 @@ export default class HuesAndClues extends GameServer<Player> {
       this.submitClue2(connection, data.text);
     } else if (data.type === "submit-guess" && typeof data.col === "number" && typeof data.row === "number") {
       this.submitGuess(connection, { col: data.col, row: data.row });
+    } else if (data.type === "back-to-lobby") {
+      this.backToLobby(connection);
     }
+  }
+
+  // The host's Change button on the final screen: straight back to the
+  // lobby to adjust settings, without waiting for everyone to press Play again.
+  backToLobby(connection: Connection) {
+    const host = this.playerFor(connection);
+    if (!host?.isHost || this.phase !== "final") return;
+    this.resetToLobby();
   }
 
   // A disconnected host can't send anything, so excluding them lets a

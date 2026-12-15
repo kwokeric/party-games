@@ -1,7 +1,7 @@
 import { goHome } from "../../shared/Lobby";
 import { PlayTopbar, PlayView } from "../../shared/Play";
 import { Podium, ResultRow } from "../../shared/Results";
-import { NextGameCard, type TournamentSettings } from "../../shared/TournamentSettings";
+import { NextGameCard, tournamentChips, type TournamentSettings } from "../../shared/TournamentSettings";
 import type { Final, Player } from "./types";
 
 type Props = {
@@ -39,7 +39,7 @@ export function FinalView({ room, final, players, myId, settings, send }: Props)
       cta={
         me?.isHost ? (
           <div className="play-cta-stack">
-            <NextGameCard settings={settings} onChange={() => send({ type: "back-to-lobby" })} />
+            <NextGameCard chips={tournamentChips(settings)} onChange={() => send({ type: "back-to-lobby" })} />
             <div className="play-cta-row">{buttons}</div>
           </div>
         ) : (

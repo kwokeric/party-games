@@ -78,20 +78,18 @@ export function TournamentSettingsPanel({
 
 /**
  * The host's "Next game" card on the final screen (styled by
- * shared/play.css): the settings a rematch would use, and a Change button
- * that takes everyone back to the lobby to adjust them.
+ * shared/play.css): the settings the next game would use, and a Change
+ * button that takes everyone back to the lobby to adjust them.
  */
-export function NextGameCard({ settings, onChange }: { settings: TournamentSettings; onChange: () => void }) {
-  const { maxRounds, roundDurationMs } = settings;
+export function NextGameCard({ chips, onChange }: { chips: string[]; onChange: () => void }) {
   return (
     <section className="play-next-game" aria-label="Next game">
       <div className="play-next-game-info">
         <span className="play-next-game-label">Next game</span>
         <div className="play-next-game-chips">
-          <span>
-            {maxRounds} round{maxRounds === 1 ? "" : "s"}
-          </span>
-          <span>{roundDurationMs === null ? "No time limit" : `${formatDuration(roundDurationMs)} per round`}</span>
+          {chips.map((chip) => (
+            <span key={chip}>{chip}</span>
+          ))}
         </div>
       </div>
       <button className="play-next-game-btn" type="button" onClick={onChange}>
@@ -100,6 +98,16 @@ export function NextGameCard({ settings, onChange }: { settings: TournamentSetti
       </button>
     </section>
   );
+}
+
+/** A time limit as a card chip, e.g. "30s per round" or "No time limit". */
+export function timeChip(ms: number | null, per: string) {
+  return ms === null ? "No time limit" : `${formatDuration(ms)} per ${per}`;
+}
+
+/** The chips for the scored, fixed-length games. */
+export function tournamentChips({ maxRounds, roundDurationMs }: TournamentSettings) {
+  return [`${maxRounds} round${maxRounds === 1 ? "" : "s"}`, timeChip(roundDurationMs, "round")];
 }
 
 /** What everyone but the host sees in place of the panel. */

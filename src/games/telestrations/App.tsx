@@ -69,7 +69,7 @@ export function App() {
     return <PlayingView key={roundKey(round)} connection={connection} round={round} players={players} />;
   }
   if (view === "results") {
-    return <ResultsView room={room} chains={chains} players={players} myId={myId} send={send} />;
+    return <ResultsView room={room} chains={chains} players={players} myId={myId} settings={settings} send={send} />;
   }
   return (
     <LobbyView

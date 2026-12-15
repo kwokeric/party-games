@@ -1,10 +1,11 @@
 import { goHome } from "../../shared/Lobby";
 import { PlayView } from "../../shared/Play";
 import { Podium } from "../../shared/Results";
+import { NextGameCard, timeChip } from "../../shared/TournamentSettings";
 import type { Table } from "./App";
 import { PlayerAvatar, Topbar } from "./parts";
 import { Row, useReady } from "./RevealView";
-import type { Standing } from "./types";
+import type { Settings, Standing } from "./types";
 
 const pointsText = (n: number) => `${n} pt${n === 1 ? "" : "s"}`;
 
@@ -13,25 +14,37 @@ function ordinal(n: number) {
   return `${n}${suffix}`;
 }
 
-export function FinalView({ table, standings }: { table: Table; standings: Standing[] }) {
+export function FinalView({ table, standings, settings }: { table: Table; standings: Standing[]; settings: Settings }) {
   const ready = useReady(table);
+  const amHost = table.players.find((p) => p.id === table.myId)?.isHost ?? false;
   const winners = standings.filter((s) => s.score === standings[0]?.score);
   const mine = standings.find((s) => s.id === table.myId);
   // Ties share a place: 1 + however many scored strictly more.
   const place = mine ? standings.filter((s) => s.score > mine.score).length + 1 : 0;
 
+  const buttons = (
+    <>
+      <button className="play-btn is-secondary" type="button" onClick={goHome}>
+        Leave
+      </button>
+      <button className="play-btn" type="button" disabled={ready.isReady} onClick={ready.press}>
+        {ready.meReady ? ready.readyText : ready.isReady ? "Waiting…" : "Play again"}
+      </button>
+    </>
+  );
+
   return (
     <PlayView
-      className="hc-view"
+      className={"hc-view" + (amHost ? " has-tall-cta" : "")}
       cta={
-        <>
-          <button className="play-btn is-secondary" type="button" onClick={goHome}>
-            Leave
-          </button>
-          <button className="play-btn" type="button" disabled={ready.isReady} onClick={ready.press}>
-            {ready.meReady ? ready.readyText : ready.isReady ? "Waiting…" : "Play again"}
-          </button>
-        </>
+        amHost ? (
+          <div className="play-cta-stack">
+            <NextGameCard chips={[timeChip(settings.guessDurationMs, "guess")]} onChange={() => table.send({ type: "back-to-lobby" })} />
+            <div className="play-cta-row">{buttons}</div>
+          </div>
+        ) : (
+          buttons
+        )
       }
     >
       <Topbar table={table} subtitle={`Game over · ${standings.length} round${standings.length === 1 ? "" : "s"}`} />

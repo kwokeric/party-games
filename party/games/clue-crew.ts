@@ -231,6 +231,8 @@ export default class ClueCrew extends GameServer<Player> {
         return this.endTurnByGuesser(connection);
       case "back-to-lobby":
         return this.backToLobby(connection);
+      case "play-again":
+        return this.playAgain(connection);
     }
   }
 
@@ -457,6 +459,22 @@ export default class ClueCrew extends GameServer<Player> {
 
   // The host can end a game early, or go back after one; teams stay as
   // they are (anyone who never came back leaves).
+  // A rematch straight from the game-over screen: same teams, clue-givers
+  // and settings, fresh board. If the teams no longer work (someone left),
+  // everyone goes to the lobby instead, where the host can see why.
+  async playAgain(connection: Connection) {
+    const host = this.playerFor(connection);
+    if (!host?.isHost || this.phase !== "over") return;
+    this.dropAwayPlayers();
+    this.clueGiverPicks = { ...this.gameClueGivers };
+    this.phase = "lobby";
+    if (this.startProblem()) {
+      this.phase = "over";
+      return this.backToLobby(connection);
+    }
+    await this.start(connection);
+  }
+
   async backToLobby(connection: Connection) {
     const host = this.playerFor(connection);
     if (!host?.isHost || this.phase === "lobby") return;
