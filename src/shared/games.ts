@@ -94,6 +94,16 @@ export const GAMES: GameInfo[] = [
     tile: { tint: "#D9EEDF", tilt: "-6deg" },
   },
   {
+    id: "imposter",
+    title: "Imposter",
+    description:
+      "Everyone gets the same secret word except the imposter. Go around giving one-word clues in person, then vote on who's faking it.",
+    path: "/games/imposter/",
+    badge: "3-12 Players",
+    icon: MASK_ICON,
+    tile: { tint: "#DCE7F6", tilt: "6deg" },
+  },
+  {
     id: "secret-hitler",
     title: "Secret Hitler",
     description:
@@ -122,16 +132,6 @@ export const GAMES: GameInfo[] = [
     badge: "3-8 Players",
     icon: PALETTE_ICON,
     tile: { tint: "#F6DCE4", tilt: "-8deg" },
-  },
-  {
-    id: "imposter",
-    title: "Imposter",
-    description:
-      "Everyone gets the same secret word except the imposter. Go around giving one-word clues in person, then vote on who's faking it.",
-    path: "/games/imposter/",
-    badge: "3-12 Players",
-    icon: MASK_ICON,
-    tile: { tint: "#DCE7F6", tilt: "6deg" },
   },
   {
     id: "clue-crew",

@@ -28,7 +28,17 @@
         { "word": "Bacon", "hint": "Breakfast" },
         { "word": "Lemon", "hint": "Sour" },
         { "word": "Honey", "hint": "Sticky" },
-        { "word": "Popsicle", "hint": "Stick" }
+        { "word": "Popsicle", "hint": "Stick" },
+        { "word": "Burrito", "hint": "Foil" },
+        { "word": "Pretzel", "hint": "Twist" },
+        { "word": "Waffle", "hint": "Squares" },
+        { "word": "Strawberry", "hint": "Wimbledon" },
+        { "word": "Nachos", "hint": "Crunch" },
+        { "word": "Steak", "hint": "Medium" },
+        { "word": "Cupcake", "hint": "Frosting" },
+        { "word": "Peanut butter", "hint": "Jelly" },
+        { "word": "Mango", "hint": "Tropical" },
+        { "word": "Omelette", "hint": "Eggs" }
       ]
     },
     {
@@ -59,7 +69,17 @@
         { "word": "Parrot", "hint": "Pirate" },
         { "word": "Spider", "hint": "Web" },
         { "word": "Polar bear", "hint": "Arctic" },
-        { "word": "Hamster", "hint": "Wheel" }
+        { "word": "Hamster", "hint": "Wheel" },
+        { "word": "Koala", "hint": "Eucalyptus" },
+        { "word": "Cheetah", "hint": "Fast" },
+        { "word": "Gorilla", "hint": "Chest" },
+        { "word": "Jellyfish", "hint": "Sting" },
+        { "word": "Crocodile", "hint": "Tears" },
+        { "word": "Hedgehog", "hint": "Spikes" },
+        { "word": "Squirrel", "hint": "Acorn" },
+        { "word": "Eagle", "hint": "Freedom" },
+        { "word": "Rabbit", "hint": "Carrot" },
+        { "word": "Whale", "hint": "Song" }
       ]
     },
     {
@@ -90,7 +110,17 @@
         { "word": "Submarine", "hint": "Deep" },
         { "word": "Amusement park", "hint": "Queue" },
         { "word": "Restaurant", "hint": "Tip" },
-        { "word": "Camping", "hint": "Marshmallow" }
+        { "word": "Camping", "hint": "Marshmallow" },
+        { "word": "Hotel", "hint": "Check-in" },
+        { "word": "Bank", "hint": "Vault" },
+        { "word": "Mountain", "hint": "Summit" },
+        { "word": "Laundromat", "hint": "Quarters" },
+        { "word": "Train station", "hint": "Platform" },
+        { "word": "Lighthouse", "hint": "Coast" },
+        { "word": "Rainforest", "hint": "Humid" },
+        { "word": "Stadium", "hint": "Chant" },
+        { "word": "Aquarium", "hint": "Glass" },
+        { "word": "Hair salon", "hint": "Dryer" }
       ]
     },
     {
@@ -121,7 +151,17 @@
         { "word": "Top Gun", "hint": "Sunglasses" },
         { "word": "Ratatouille", "hint": "Chef" },
         { "word": "Spider-Man", "hint": "Uncle" },
-        { "word": "Pirates of the Caribbean", "hint": "Compass" }
+        { "word": "Pirates of the Caribbean", "hint": "Compass" },
+        { "word": "The Godfather", "hint": "Offer" },
+        { "word": "E.T.", "hint": "Bicycle" },
+        { "word": "Forrest Gump", "hint": "Running" },
+        { "word": "Rocky", "hint": "Stairs" },
+        { "word": "Gladiator", "hint": "Arena" },
+        { "word": "The Avengers", "hint": "Snap" },
+        { "word": "Despicable Me", "hint": "Yellow" },
+        { "word": "Mamma Mia", "hint": "Greece" },
+        { "word": "The Sound of Music", "hint": "Hills" },
+        { "word": "Kung Fu Panda", "hint": "Noodles" }
       ]
     },
     {
@@ -152,7 +192,17 @@
         { "word": "Rugby", "hint": "Scrum" },
         { "word": "Table tennis", "hint": "Paddle" },
         { "word": "Karate", "hint": "Belt" },
-        { "word": "Horse racing", "hint": "Bet" }
+        { "word": "Horse racing", "hint": "Bet" },
+        { "word": "Badminton", "hint": "Feather" },
+        { "word": "Cricket", "hint": "Tea" },
+        { "word": "American football", "hint": "Super Bowl" },
+        { "word": "Snowboarding", "hint": "Halfpipe" },
+        { "word": "Rowing", "hint": "Oars" },
+        { "word": "Sumo", "hint": "Ring" },
+        { "word": "Rock climbing", "hint": "Chalk" },
+        { "word": "Formula 1", "hint": "Pit stop" },
+        { "word": "Diving", "hint": "Splash" },
+        { "word": "Yoga", "hint": "Stretch" }
       ]
     },
     {
@@ -183,7 +233,17 @@
         { "word": "Detective", "hint": "Clue" },
         { "word": "Nurse", "hint": "Shift" },
         { "word": "DJ", "hint": "Headphones" },
-        { "word": "Architect", "hint": "Blueprint" }
+        { "word": "Architect", "hint": "Blueprint" },
+        { "word": "Mechanic", "hint": "Grease" },
+        { "word": "Electrician", "hint": "Wires" },
+        { "word": "Waiter", "hint": "Menu" },
+        { "word": "Carpenter", "hint": "Wood" },
+        { "word": "Vet", "hint": "Paws" },
+        { "word": "Flight attendant", "hint": "Aisle" },
+        { "word": "Cashier", "hint": "Receipt" },
+        { "word": "Baker", "hint": "Dough" },
+        { "word": "Soldier", "hint": "Uniform" },
+        { "word": "Zookeeper", "hint": "Feeding" }
       ]
     },
     {
@@ -214,7 +274,17 @@
         { "word": "KFC", "hint": "Bucket" },
         { "word": "YouTube", "hint": "Subscribe" },
         { "word": "Toyota", "hint": "Japan" },
-        { "word": "Pringles", "hint": "Tube" }
+        { "word": "Pringles", "hint": "Tube" },
+        { "word": "Samsung", "hint": "Galaxy" },
+        { "word": "Microsoft", "hint": "Windows" },
+        { "word": "Pepsi", "hint": "Challenge" },
+        { "word": "Burger King", "hint": "Crown" },
+        { "word": "Domino's", "hint": "Delivery" },
+        { "word": "Airbnb", "hint": "Host" },
+        { "word": "TikTok", "hint": "Dance" },
+        { "word": "Subway", "hint": "Footlong" },
+        { "word": "Heinz", "hint": "Ketchup" },
+        { "word": "Lamborghini", "hint": "Bull" }
       ]
     },
     {
@@ -245,7 +315,17 @@
         { "word": "Suitcase", "hint": "Wheels" },
         { "word": "Map", "hint": "Treasure" },
         { "word": "Broom", "hint": "Witch" },
-        { "word": "Headphones", "hint": "Noise" }
+        { "word": "Headphones", "hint": "Noise" },
+        { "word": "Pencil", "hint": "Eraser" },
+        { "word": "Blanket", "hint": "Cozy" },
+        { "word": "Kettle", "hint": "Boil" },
+        { "word": "Shoe", "hint": "Laces" },
+        { "word": "Book", "hint": "Chapter" },
+        { "word": "Phone charger", "hint": "Battery" },
+        { "word": "Wristwatch", "hint": "Time" },
+        { "word": "Fridge", "hint": "Magnets" },
+        { "word": "Paintbrush", "hint": "Canvas" },
+        { "word": "Calendar", "hint": "Monday" }
       ]
     },
     {
@@ -276,7 +356,17 @@
         { "word": "Cristiano Ronaldo", "hint": "Siuuu" },
         { "word": "Adele", "hint": "Hello" },
         { "word": "Santa Claus", "hint": "Chimney" },
-        { "word": "Queen Elizabeth", "hint": "Corgi" }
+        { "word": "Queen Elizabeth", "hint": "Corgi" },
+        { "word": "Rihanna", "hint": "Barbados" },
+        { "word": "Justin Bieber", "hint": "Baby" },
+        { "word": "Marilyn Monroe", "hint": "Blonde" },
+        { "word": "Arnold Schwarzenegger", "hint": "Muscles" },
+        { "word": "Will Smith", "hint": "Slap" },
+        { "word": "Mark Zuckerberg", "hint": "Hoodie" },
+        { "word": "LeBron James", "hint": "Dunk" },
+        { "word": "Bob Marley", "hint": "Reggae" },
+        { "word": "Tom Cruise", "hint": "Stunts" },
+        { "word": "Dolly Parton", "hint": "Country" }
       ]
     }
   ]
