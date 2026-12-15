@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Lobby, type LobbyAction } from "../../shared/Lobby";
 import { maxImposters } from "./rules";
 import type { Table } from "./table";
@@ -100,6 +101,16 @@ function SettingsPanel({ state, changeSettings }: Pick<Props, "state" | "changeS
   const max = maxImposters(count);
   const imposters = effectiveImposterCount(state.settings, count);
   const allSelected = categories.length > 0 && categories.every((c) => settings.categories.includes(c.id));
+  // The category pills fold away behind one row, so they don't push the
+  // player list down the page.
+  const [catsOpen, setCatsOpen] = useState(false);
+  const onNames = categories.filter((c) => settings.categories.includes(c.id)).map((c) => c.name);
+  const offNames = categories.filter((c) => !settings.categories.includes(c.id)).map((c) => c.name);
+  let catsSummary: string;
+  if (allSelected) catsSummary = "All categories on";
+  else if (onNames.length === 0) catsSummary = "None on yet. Pick at least one";
+  else if (offNames.length <= onNames.length) catsSummary = `Off: ${offNames.join(", ")}`;
+  else catsSummary = `On: ${onNames.join(", ")}`;
 
   // Kept in the list's order, as the server keeps them, so the server's
   // copy matches what's on screen.
@@ -154,28 +165,51 @@ function SettingsPanel({ state, changeSettings }: Pick<Props, "state" | "changeS
         </div>
         <Toggle label="Show category" on={settings.showCategory} onClick={() => changeSettings({ showCategory: !settings.showCategory })} />
       </div>
-      <div className="imp-cats-head">
-        <div className="imp-set-label">Categories</div>
-        <button
-          className="imp-link-btn"
-          type="button"
-          onClick={() => changeSettings({ categories: allSelected ? [] : categories.map((c) => c.id) })}
-        >
-          {allSelected ? "Clear" : "Select all"}
-        </button>
-      </div>
-      <div className="imp-chips">
-        {categories.map((cat) => (
-          <button
-            key={cat.id}
-            className={"imp-chip" + (settings.categories.includes(cat.id) ? " is-selected" : "")}
-            type="button"
-            onClick={() => toggleCategory(cat.id)}
-          >
-            {cat.name}
-          </button>
-        ))}
-      </div>
+      <button
+        className={"imp-cats-head" + (catsOpen ? " is-open" : "")}
+        type="button"
+        aria-expanded={catsOpen}
+        aria-controls="imp-cats-body"
+        onClick={() => setCatsOpen(!catsOpen)}
+      >
+        <span className="imp-set-label">Categories</span>
+        <span className={"imp-cats-count" + (onNames.length === 0 ? " is-empty" : "")}>
+          {onNames.length} of {categories.length}
+        </span>
+        <svg className="imp-cats-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </button>
+      {catsOpen ? (
+        <div id="imp-cats-body">
+          <div className="imp-cats-tools">
+            <button
+              className="imp-link-btn"
+              type="button"
+              onClick={() => changeSettings({ categories: allSelected ? [] : categories.map((c) => c.id) })}
+            >
+              {allSelected ? "Clear" : "Select all"}
+            </button>
+          </div>
+          <div className="imp-chips">
+            {categories.map((cat) => (
+              <button
+                key={cat.id}
+                className={"imp-chip" + (settings.categories.includes(cat.id) ? " is-selected" : "")}
+                type="button"
+                aria-pressed={settings.categories.includes(cat.id)}
+                onClick={() => toggleCategory(cat.id)}
+              >
+                {cat.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <p id="imp-cats-body" className={"imp-cats-summary" + (onNames.length === 0 ? " is-empty" : "")}>
+          {catsSummary}
+        </p>
+      )}
     </div>
   );
 }
