@@ -1,0 +1,320 @@
+import {
+  type Connection,
+  type ConnectionContext,
+  type WSMessage,
+} from "partyserver";
+import { GameServer } from "../game-server";
+import {
+  KINDS,
+  ROUND_MS,
+  answerError,
+  cleanAnswer,
+  makeRound,
+  rankRound,
+  shuffle,
+  type Answer,
+  type Kind,
+  type Spec,
+} from "../../src/games/eyeball/rules";
+
+// Eyeball: five minigames (Count, Angle, Track, Tempo, Split), each played
+// once per game in a random order. Every round ranks players by how close
+// they got, for 5 / 3 / 2 / 1 points; most points after five rounds wins.
+
+type Player = {
+  id: string;
+  // The connection currently live for this player, or null while they're
+  // disconnected. this.players is keyed by the stable id instead.
+  connectionId: string | null;
+  connected: boolean;
+  name: string;
+  isHost: boolean;
+  answer: Answer | null;
+  ready: boolean;
+  totalPoints: number;
+  roundPoints: number[];
+};
+
+type Phase = "lobby" | "playing" | "reveal" | "final";
+
+type Result = { id: string; name: string; answer: Answer | null; error: number | null; points: number };
+
+export default class Eyeball extends GameServer<Player> {
+  persistKeys = ["players", "phase", "order", "roundNumber", "spec", "roundEndsAt", "results"];
+
+  players = new Map<string, Player>();
+  // Maps a live connection id to the stable player id that owns it, so a
+  // reconnect can be reattached to the same player.
+  connIndex = new Map<string, string>();
+  phase: Phase = "lobby";
+  order: Kind[] = [];
+  roundNumber = 0;
+  spec: Spec | null = null;
+  roundEndsAt = 0;
+  results: Result[] = [];
+
+  get maxRounds() {
+    return this.order.length || KINDS.length;
+  }
+
+  onConnect(connection: Connection, ctx: ConnectionContext) {
+    const url = new URL(ctx.request.url);
+    const pid = url.searchParams.get("pid") || connection.id;
+    const requestedName = url.searchParams.get("name")?.trim().slice(0, 20);
+
+    const existing = this.players.get(pid);
+    if (existing) {
+      existing.connectionId = connection.id;
+      existing.connected = true;
+    } else {
+      const isHost = url.searchParams.get("host") === "1" && !this.hasHost();
+      this.players.set(pid, {
+        id: pid,
+        connectionId: connection.id,
+        connected: true,
+        name: requestedName || `Player ${this.players.size + 1}`,
+        isHost,
+        answer: null,
+        ready: false,
+        totalPoints: 0,
+        roundPoints: [],
+      });
+    }
+    this.connIndex.set(connection.id, pid);
+
+    connection.send(JSON.stringify({ type: "you", id: pid }));
+    this.broadcastPlayers();
+    this.sendStateTo(connection);
+  }
+
+  playerFor(connection: Connection): Player | undefined {
+    const pid = this.connIndex.get(connection.id);
+    return pid ? this.players.get(pid) : undefined;
+  }
+
+  onClose(connection: Connection) {
+    const pid = this.connIndex.get(connection.id);
+    this.connIndex.delete(connection.id);
+    if (!pid) return;
+    const player = this.players.get(pid);
+    // A reconnect can attach a new connection before the old one's close arrives.
+    if (!player || player.connectionId !== connection.id) return;
+
+    player.connectionId = null;
+    player.connected = false;
+    this.broadcastPlayers();
+    this.checkAllAnswered();
+    this.checkAllReady();
+  }
+
+  onMessage(connection: Connection, message: WSMessage) {
+    if (typeof message !== "string") return;
+    let data: { type?: string; value?: unknown };
+    try {
+      data = JSON.parse(message);
+    } catch {
+      return;
+    }
+
+    if (data.type === "start") this.startGame(connection);
+    else if (data.type === "answer") this.submitAnswer(connection, data.value);
+    else if (data.type === "ready") this.handleReady(connection);
+  }
+
+  hasHost(): boolean {
+    return [...this.players.values()].some((p) => p.isHost && p.connected);
+  }
+
+  startGame(connection: Connection) {
+    const player = this.playerFor(connection);
+    if (!player?.isHost || this.phase !== "lobby") return;
+    this.newGame();
+  }
+
+  // A fresh game: scores cleared and the five minigames in a new order.
+  newGame() {
+    for (const p of this.players.values()) {
+      p.totalPoints = 0;
+      p.roundPoints = [];
+      p.ready = false;
+    }
+    this.order = shuffle(KINDS);
+    this.roundNumber = 0;
+    this.beginRound();
+  }
+
+  async beginRound() {
+    this.roundNumber += 1;
+    const kind = this.order[this.roundNumber - 1];
+    // Track saves its wildest throw (two bounces) for the last round.
+    this.spec = makeRound(kind, Math.random, this.roundNumber === this.maxRounds);
+    this.phase = "playing";
+    this.results = [];
+    this.roundEndsAt = Date.now() + ROUND_MS[kind];
+    for (const p of this.players.values()) {
+      p.answer = null;
+      p.ready = false;
+    }
+
+    // The alarm, not any one phone, ends the round: whoever hasn't
+    // answered by then simply scores nothing.
+    await this.ctx.storage.setAlarm(this.roundEndsAt);
+    this.broadcastRoundStart();
+    this.broadcastPlayers();
+  }
+
+  broadcastRoundStart() {
+    for (const connection of this.getConnections()) this.sendRoundStartTo(connection);
+  }
+
+  sendRoundStartTo(connection: Connection) {
+    if (!this.spec) return;
+    const player = this.playerFor(connection);
+    connection.send(
+      JSON.stringify({
+        type: "round-start",
+        roundNumber: this.roundNumber,
+        maxRounds: this.maxRounds,
+        spec: this.spec,
+        endsAt: this.roundEndsAt,
+        durationMs: ROUND_MS[this.spec.kind],
+        // A player who reloads after answering waits instead of playing again.
+        answered: player?.answer != null,
+      })
+    );
+  }
+
+  submitAnswer(connection: Connection, value: unknown) {
+    if (this.phase !== "playing" || !this.spec) return;
+    const player = this.playerFor(connection);
+    if (!player || player.answer != null) return;
+    const answer = cleanAnswer(this.spec, value);
+    if (answer === null) return;
+    player.answer = answer;
+    this.broadcastPlayers();
+    this.checkAllAnswered();
+  }
+
+  // No need to wait out the clock once everyone still here has answered.
+  checkAllAnswered() {
+    if (this.phase !== "playing") return;
+    const here = [...this.players.values()].filter((p) => p.connected);
+    if (here.length === 0) return;
+    if (here.every((p) => p.answer != null)) this.reveal();
+  }
+
+  async onAlarm() {
+    if (this.phase === "playing") await this.reveal();
+  }
+
+  async reveal() {
+    const spec = this.spec;
+    if (!spec) return;
+    this.phase = "reveal";
+    await this.ctx.storage.deleteAlarm();
+
+    const players = [...this.players.values()];
+    const ranked = rankRound(
+      players.map((p) => ({ id: p.id, error: p.answer == null ? null : answerError(spec, p.answer) }))
+    );
+    this.results = ranked.map((r) => {
+      const p = this.players.get(r.id)!;
+      p.totalPoints += r.points;
+      p.roundPoints.push(r.points);
+      p.ready = false;
+      return { id: p.id, name: p.name, answer: p.answer, error: r.error, points: r.points };
+    });
+
+    this.broadcastReveal();
+    this.broadcastPlayers();
+  }
+
+  revealMessage() {
+    return JSON.stringify({
+      type: "reveal",
+      roundNumber: this.roundNumber,
+      maxRounds: this.maxRounds,
+      spec: this.spec,
+      results: this.results,
+    });
+  }
+
+  broadcastReveal() {
+    this.broadcast(this.revealMessage());
+  }
+
+  // "Ready" readies up in the lobby, moves on after a reveal, or votes
+  // for a rematch from the final results.
+  handleReady(connection: Connection) {
+    const player = this.playerFor(connection);
+    if (!player) return;
+
+    if (this.phase === "lobby") {
+      if (player.isHost) return;
+      player.ready = !player.ready;
+      this.broadcastPlayers();
+      return;
+    }
+
+    if (this.phase === "reveal" || this.phase === "final") {
+      if (player.ready) return;
+      player.ready = true;
+      this.broadcastPlayers();
+      this.checkAllReady();
+    }
+  }
+
+  checkAllReady() {
+    const here = [...this.players.values()].filter((p) => p.connected);
+    if (here.length === 0 || !here.every((p) => p.ready)) return;
+
+    if (this.phase === "reveal") {
+      if (this.roundNumber >= this.maxRounds) this.finishGame();
+      else this.beginRound();
+    } else if (this.phase === "final") {
+      // Players gone for minutes don't get carried into the rematch.
+      this.dropAwayPlayers();
+      this.newGame();
+    }
+  }
+
+  finishGame() {
+    this.phase = "final";
+    for (const p of this.players.values()) p.ready = false;
+    this.broadcast(this.finalMessage());
+    this.broadcastPlayers();
+  }
+
+  finalMessage() {
+    return JSON.stringify({ type: "final", order: this.order, standings: this.computeStandings() });
+  }
+
+  computeStandings() {
+    return [...this.players.values()]
+      .map((p) => ({ id: p.id, name: p.name, points: p.totalPoints, roundPoints: p.roundPoints }))
+      .sort((a, b) => b.points - a.points);
+  }
+
+  sendStateTo(connection: Connection) {
+    if (this.phase === "playing") this.sendRoundStartTo(connection);
+    else if (this.phase === "reveal" && this.spec) connection.send(this.revealMessage());
+    else if (this.phase === "final") connection.send(this.finalMessage());
+  }
+
+  broadcastPlayers() {
+    this.broadcast(
+      JSON.stringify({
+        type: "players",
+        phase: this.phase,
+        players: [...this.players.values()].map((p) => ({
+          id: p.id,
+          name: p.name,
+          isHost: p.isHost,
+          connected: p.connected,
+          answered: p.answer != null,
+          ready: p.ready,
+        })),
+      })
+    );
+  }
+}

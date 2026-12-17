@@ -1,0 +1,449 @@
+/* Eyeball's own screens. The page chrome (header, cards, pinned button,
+   timer ring, round track, results rows) comes from shared/play.css, in
+   the app's blue. */
+
+.eyeball-page {
+  max-width: 1000px;
+}
+
+/* No pull-to-refresh while dragging during a round. Drags themselves
+   never scroll the page: the stages they happen on set touch-action. */
+html.eb-no-scroll,
+html.eb-no-scroll body {
+  overscroll-behavior: none;
+}
+
+.eb-preview {
+  width: 100%;
+  height: 100%;
+}
+
+/* --- Playing: status card ------------------------------------------------ */
+
+.play-view .eb-status {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+}
+
+.eb-status-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.eb-status-row,
+.eb-reveal-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.eb-reveal-top .round-track {
+  flex: 1;
+}
+
+.eb-status-text {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.eb-status-text b {
+  color: var(--pv-ready);
+}
+
+.guess-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #9aa0ab;
+  flex-shrink: 0;
+}
+
+.guess-dot.connected {
+  background: var(--pv-ready);
+}
+
+.guess-dot.disconnected {
+  background: var(--pv-danger);
+}
+
+.countdown-ring.urgent {
+  animation: eb-ring-pulse 0.4s ease-in-out;
+}
+
+@keyframes eb-ring-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.12);
+  }
+}
+
+/* --- The round card: prompt and stage ------------------------------------ */
+
+.play-view .eb-round {
+  gap: 12px;
+}
+
+.eb-prompt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.eb-kicker {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--pv-accent);
+}
+
+.eb-prompt h2 {
+  margin: 0;
+  font-family: var(--pv-display);
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.eb-prompt p {
+  margin: 2px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--pv-ink-soft);
+}
+
+/* Square, and small enough that the round fits on a phone screen. */
+.eb-stage {
+  position: relative;
+  width: min(100%, max(220px, calc(100dvh - 390px)));
+  aspect-ratio: 1;
+  margin: 0 auto;
+  border-radius: 18px;
+  border: 1px solid var(--pv-line);
+  background: #ffffff;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.eb-stage.is-wide {
+  width: 100%;
+  aspect-ratio: 1000 / 810;
+}
+
+.eb-stage.is-short {
+  width: min(100%, 300px);
+}
+
+.eb-stage.is-chart {
+  width: 100%;
+  aspect-ratio: auto;
+}
+
+.eb-stage.is-dark {
+  background: var(--pv-ink);
+  border-color: #2d2a26;
+}
+
+.eb-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.eb-stage.is-chart .eb-svg {
+  height: auto;
+}
+
+/* Dragging on a stage moves the answer, never the page. */
+.eb-drag {
+  touch-action: none;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.eb-svg-label {
+  font-family: var(--pv-display);
+  font-size: 56px;
+  font-weight: 800;
+  fill: var(--pv-ink);
+}
+
+.eb-svg-label.is-small {
+  font-size: 40px;
+}
+
+.eb-svg-label.is-soft {
+  fill: var(--pv-ink-soft);
+}
+
+.eb-pin-label {
+  font-family: var(--pv-display);
+  font-size: 34px;
+  font-weight: 800;
+  fill: #ffffff;
+}
+
+.eb-get-ready {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.eb-get-ready span {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--pv-ink-soft);
+}
+
+.eb-get-ready b {
+  font-family: var(--pv-display);
+  font-size: 72px;
+  line-height: 1;
+  color: var(--pv-accent);
+  animation: eb-pop 0.3s ease-out;
+}
+
+@keyframes eb-pop {
+  from {
+    transform: scale(0.7);
+    opacity: 0.4;
+  }
+}
+
+.eb-waiting {
+  margin: 0;
+  padding: 24px 8px;
+  text-align: center;
+  font-size: 15px;
+  color: var(--pv-ink-soft);
+}
+
+/* --- Count: number pad --------------------------------------------------- */
+
+.eb-number {
+  height: 76px;
+  border-radius: 18px;
+  border: 1px solid var(--pv-line);
+  background: var(--pv-field);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--pv-display);
+  font-size: 52px;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+.eb-number-empty {
+  color: var(--pv-ink-faint);
+}
+
+.eb-keypad {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.eb-keypad button {
+  height: 50px;
+  border-radius: 14px;
+  border: 1px solid var(--pv-line);
+  background: #ffffff;
+  color: var(--pv-ink);
+  font-family: var(--pv-display);
+  font-size: 22px;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.eb-keypad button:active:not(:disabled) {
+  background: var(--pv-accent-soft);
+}
+
+.eb-keypad button.is-quiet {
+  background: var(--pv-field);
+  color: var(--pv-ink-soft);
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.eb-keypad button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* --- Tempo ---------------------------------------------------------------- */
+
+.eb-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+}
+
+.eb-big-btn {
+  height: 56px;
+  padding: 0 26px;
+  border: none;
+  border-radius: 16px;
+  background: var(--pv-accent);
+  color: #ffffff;
+  box-shadow: 0 4px 0 var(--pv-accent-dark);
+  font-family: var(--pv-display);
+  font-size: 19px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.eb-pulse {
+  width: 46%;
+  aspect-ratio: 1;
+  border-radius: 999px;
+  background: var(--pv-accent-soft);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--pv-display);
+  font-size: 48px;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.eb-pulse.is-on {
+  background: var(--pv-accent);
+  animation: eb-beat 0.25s ease-out;
+}
+
+@keyframes eb-beat {
+  from {
+    transform: scale(1.18);
+  }
+}
+
+.eb-beats {
+  display: flex;
+  justify-content: center;
+  gap: 9px;
+}
+
+.eb-beats span {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--pv-field-line);
+}
+
+.eb-beats span.on {
+  background: var(--pv-accent);
+}
+
+.eb-beats.is-dark span {
+  background: #3a3631;
+}
+
+.eb-beats.is-dark span.on {
+  background: #f7f6f3;
+}
+
+.eb-tap-area {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.eb-tap-btn {
+  width: 58%;
+  aspect-ratio: 1;
+  border-radius: 999px;
+  border: 6px solid #3a3631;
+  background: #2d2a26;
+  color: #f7f6f3;
+  font-family: var(--pv-display);
+  font-size: 30px;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.eb-tap-btn:active:not(:disabled) {
+  background: #3a3631;
+}
+
+.eb-tap-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eb-get-ready b,
+  .eb-pulse.is-on,
+  .countdown-ring.urgent {
+    animation: none;
+  }
+}
+
+/* --- Results --------------------------------------------------------------- */
+
+.eb-answer {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 12px;
+  line-height: 1.25;
+  color: var(--pv-ink-soft);
+}
+
+.eb-answer b {
+  font-size: 14px;
+  color: var(--pv-ink);
+}
+
+/* Points from each round on the final standings. */
+.eb-history {
+  flex: none;
+  display: flex;
+  gap: 3px;
+}
+
+.eb-history span {
+  width: 18px;
+  height: 20px;
+  border-radius: 6px;
+  background: var(--pv-accent-soft);
+  color: var(--pv-accent-dark);
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.eb-history span.is-zero {
+  background: var(--pv-field);
+  color: var(--pv-ink-faint);
+}

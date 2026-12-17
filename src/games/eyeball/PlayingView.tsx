@@ -1,0 +1,92 @@
+import { useCallback, useEffect, useState } from "react";
+import { ConnectionStatus, CountdownRing, CtaNote, PlayTopbar, PlayView, RoundTrack } from "../../shared/Play";
+import type { GameConnection } from "../../shared/useGameConnection";
+import { AnglePlay } from "./Angle";
+import { CountPlay } from "./Count";
+import { KIND_TITLES, type Answer } from "./rules";
+import { SplitPlay } from "./Split";
+import { TempoPlay } from "./Tempo";
+import { TrackPlay } from "./Track";
+import type { Player, Round } from "./types";
+
+type Props = {
+  connection: GameConnection;
+  round: Round;
+  players: Player[];
+};
+
+export function PlayingView({ connection, round, players }: Props) {
+  const { room, send, status } = connection;
+  const { spec } = round;
+  const [locked, setLocked] = useState(round.answered);
+  const [draft, setDraft] = useState<Answer | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+
+  // Dragging an arm, a pin or a ring shouldn't scroll the page instead.
+  useEffect(() => {
+    document.documentElement.classList.add("eb-no-scroll");
+    return () => document.documentElement.classList.remove("eb-no-scroll");
+  }, []);
+
+  const submit = useCallback(
+    (value: Answer) => {
+      setLocked(true);
+      send({ type: "answer", value });
+    },
+    [send]
+  );
+
+  const answeredCount = players.filter((p) => p.answered).length;
+  const play = { locked, setDraft, submit, setNote };
+
+  // Tempo sends its answer by itself after the last tap, so it has no Lock in button.
+  const cta =
+    spec.kind === "tempo" ? (
+      <CtaNote strong={locked ? "Locked in" : undefined} text={locked ? "Waiting for everyone else…" : (note ?? "")} />
+    ) : (
+      <>
+        {locked ? <CtaNote strong="Locked in" text="Waiting for everyone else…" /> : note && <CtaNote text={note} />}
+        <button className="play-btn" type="button" disabled={locked || draft === null} onClick={() => draft !== null && submit(draft)}>
+          {locked ? "Locked in" : "Lock it in"}
+        </button>
+      </>
+    );
+
+  return (
+    <PlayView cta={cta}>
+      <PlayTopbar title="Eyeball" subtitle={`Round ${round.roundNumber} of ${round.maxRounds} · ${KIND_TITLES[spec.kind]}`} room={room} />
+
+      <section className="play-card eb-status">
+        <CountdownRing connection={connection} endsAt={round.endsAt} durationMs={round.durationMs} />
+        <div className="eb-status-main">
+          <div className="eb-status-row">
+            <span className="eb-status-text">
+              <b>
+                {answeredCount} of {players.length}
+              </b>{" "}
+              locked in
+            </span>
+            <ConnectionStatus connected={status === "connected"} />
+          </div>
+          <RoundTrack roundNumber={round.roundNumber} maxRounds={round.maxRounds} />
+        </div>
+      </section>
+
+      <section className="play-card eb-round">
+        {round.answered && spec.kind !== "tempo" ? (
+          <p className="eb-waiting">You've locked in your answer. Waiting for everyone else…</p>
+        ) : spec.kind === "count" ? (
+          <CountPlay spec={spec} {...play} />
+        ) : spec.kind === "angle" ? (
+          <AnglePlay spec={spec} {...play} />
+        ) : spec.kind === "track" ? (
+          <TrackPlay spec={spec} {...play} />
+        ) : spec.kind === "tempo" ? (
+          <TempoPlay spec={spec} {...play} />
+        ) : (
+          <SplitPlay spec={spec} {...play} />
+        )}
+      </section>
+    </PlayView>
+  );
+}

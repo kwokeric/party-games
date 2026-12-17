@@ -59,6 +59,14 @@ const CARDS_ICON = `
   </svg>
 `;
 
+const EYE_ICON = `
+  <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" stroke="#067bc2" stroke-width="1.5" stroke-linejoin="round"></path>
+    <circle cx="12" cy="12" r="3.2" stroke="#067bc2" stroke-width="1.5"></circle>
+    <circle cx="12" cy="12" r="1.1" fill="#067bc2"></circle>
+  </svg>
+`;
+
 export type GameInfo = {
   id: string;
   title: string;
@@ -102,6 +110,16 @@ export const GAMES: GameInfo[] = [
     badge: "3-12 Players",
     icon: MASK_ICON,
     tile: { tint: "#DCE7F6", tilt: "6deg" },
+  },
+  {
+    id: "eyeball",
+    title: "Eyeball",
+    description:
+      "Five quick tests of your eye: count the dots, copy an angle, track a ball, keep a beat and split a line. Closest wins each round.",
+    path: "/games/eyeball/",
+    badge: "1+ Players",
+    icon: EYE_ICON,
+    tile: { tint: "#DDEBF7", tilt: "-4deg" },
   },
   {
     id: "secret-hitler",
