@@ -74,14 +74,13 @@ export function TrackPlay({ spec, locked, setDraft, setNote }: PlayProps<TrackSp
   }, [step, pin, setDraft, setNote]);
 
   const drag = dragHandlers(([x]) => setPin(Math.round(Math.min(1, Math.max(0, x / 1000)) * 1000) / 1000), locked || step < 2);
-  const walls = spec.bounces === 0 ? "No bounces" : spec.bounces === 1 ? "It bounces off a wall once" : "It bounces off the walls twice";
 
   if (step < 2) {
     const shown = step === 1 ? path.filter((p) => p.t <= elapsed && p.t <= showMs / 1000) : path.slice(0, 1);
     const ball = shown[shown.length - 1] ?? path[0];
     return (
       <>
-        <Prompt kicker="Track" title="Where will it land?" sub={`The ball vanishes mid-flight. ${walls}.`} />
+        <Prompt kicker="Track" title="Where will it land?" sub="The ball vanishes mid-flight." />
         <Stage className="is-wide">
           <Room spec={spec} label="The ball being thrown">
             <Trail points={shown} every={25} />
@@ -95,7 +94,7 @@ export function TrackPlay({ spec, locked, setDraft, setNote }: PlayProps<TrackSp
 
   return (
     <>
-      <Prompt kicker="Track" title="Drop your pin on the floor" sub={`Tap or drag where it lands. ${walls}.`} />
+      <Prompt kicker="Track" title="Drop your pin on the floor" sub="Tap or drag where it lands." />
       <Stage className="is-wide">
         <svg className="eb-svg eb-drag" viewBox={`0 0 1000 ${VIEW_H}`} role="img" aria-label="Drag along the floor" {...drag}>
           <rect x="0" y={FLOOR} width="1000" height={VIEW_H - FLOOR} fill="#f1efea" />

@@ -24,9 +24,9 @@ export const RANK_POINTS = [5, 3, 2, 1];
  */
 export const ROUND_MS: Record<Kind, number> = {
   count: 25_000,
-  angle: 25_000,
+  angle: 20_000,
   track: 25_000,
-  tempo: 45_000,
+  tempo: 35_000,
   split: 20_000,
 };
 
@@ -39,11 +39,10 @@ export type Point = [number, number];
 export type CountSpec = { kind: "count"; dots: Point[]; flashMs: number };
 
 /**
- * An angle shown for showMs with one arm at shownBase, then copied from a
- * new starting line at answerBase. All in degrees, counterclockwise from
- * pointing right.
+ * An angle in degrees (0 to 359) to make, opening counterclockwise from a
+ * flat line pointing right.
  */
-export type AngleSpec = { kind: "angle"; target: number; shownBase: number; answerBase: number; showMs: number };
+export type AngleSpec = { kind: "angle"; target: number };
 
 /**
  * A ball thrown in a room TRACK_W wide and TRACK_H tall, with walls on
@@ -63,7 +62,7 @@ export type TrackSpec = {
   flightMs: number;
 };
 
-/** 8 beats to listen to, then 8 taps to keep going. */
+/** 8 beats to listen to, then 4 taps to keep going. */
 export type TempoSpec = { kind: "tempo"; bpm: number; beats: number; taps: number };
 
 /** A line from start to end, in a 1 × 1 box, to split at target (0 to 1 from start). */
@@ -137,13 +136,11 @@ export function makeCount(random: Random = Math.random): CountSpec {
 
 export function makeAngle(random: Random = Math.random): AngleSpec {
   let target = 0;
-  // Skip a right angle, which everyone knows by eye.
-  do target = intBetween(random, 12, 168);
-  while (Math.abs(target - 90) < 4);
-  const shownBase = intBetween(random, 0, 359);
-  // The copy starts from a clearly different direction, so nobody can trace it.
-  const answerBase = (shownBase + intBetween(random, 70, 290)) % 360;
-  return { kind: "angle", target, shownBase, answerBase, showMs: 2_000 };
+  // Anywhere round the circle, but not on or right next to a quarter turn
+  // (0, 90, 180, 270), which everyone knows by eye.
+  do target = intBetween(random, 1, 359);
+  while (target % 90 < 6 || target % 90 > 84);
+  return { kind: "angle", target };
 }
 
 /** How far apart two directions are, in degrees (0 to 180). */
@@ -230,7 +227,7 @@ export const TRACK_METERS = 5;
 export const TEMPOS = [73, 79, 86, 94, 103, 109, 118, 127, 134];
 
 export function makeTempo(random: Random = Math.random): TempoSpec {
-  return { kind: "tempo", bpm: TEMPOS[Math.floor(random() * TEMPOS.length)], beats: 8, taps: 8 };
+  return { kind: "tempo", bpm: TEMPOS[Math.floor(random() * TEMPOS.length)], beats: 8, taps: 4 };
 }
 
 export const beatMs = (bpm: number) => 60_000 / bpm;

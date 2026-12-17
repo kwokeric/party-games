@@ -70,12 +70,15 @@ describe("count", () => {
 });
 
 describe("angle", () => {
-  it("never asks for a right angle, and copies from a different direction", () => {
-    for (let seed = 1; seed < 200; seed++) {
-      const spec = makeAngle(seeded(seed));
-      expect(Math.abs(spec.target - 90)).toBeGreaterThanOrEqual(4);
-      expect(angleDiff(spec.shownBase, spec.answerBase)).toBeGreaterThanOrEqual(70);
+  it("asks for any angle round the circle except near a quarter turn", () => {
+    const targets = Array.from({ length: 300 }, (_, i) => makeAngle(seeded(i + 1)).target);
+    for (const t of targets) {
+      expect(t).toBeGreaterThan(0);
+      expect(t).toBeLessThan(360);
+      expect(t % 90).toBeGreaterThanOrEqual(6);
+      expect(t % 90).toBeLessThanOrEqual(84);
     }
+    expect(targets.some((t) => t > 180)).toBe(true);
   });
 
   it("measures the shorter way round", () => {
@@ -110,8 +113,11 @@ describe("track", () => {
 describe("tempo", () => {
   const spec: TempoSpec = { kind: "tempo", bpm: 120, beats: 8, taps: 8 };
 
-  it("uses odd tempos", () => {
-    for (let seed = 1; seed < 20; seed++) expect(makeTempo(seeded(seed)).bpm % 10).not.toBe(0);
+  it("uses odd tempos and asks for 4 taps", () => {
+    for (let seed = 1; seed < 20; seed++) {
+      expect(makeTempo(seeded(seed)).bpm % 10).not.toBe(0);
+      expect(makeTempo(seeded(seed)).taps).toBe(4);
+    }
   });
 
   it("scores only the gaps between taps", () => {
