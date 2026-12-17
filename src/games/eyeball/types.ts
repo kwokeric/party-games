@@ -21,11 +21,11 @@ export type Round = {
   answered: boolean;
 };
 
-export type Result = { id: string; name: string; answer: Answer | null; error: number | null; points: number };
+export type Result = { id: string; name: string; answer: Answer | null; error: number | null; score: number };
 
 export type Reveal = { roundNumber: number; maxRounds: number; spec: Spec; results: Result[] };
 
-export type Standing = { id: string; name: string; points: number; roundPoints: number[] };
+export type Standing = { id: string; name: string; avgScore: number; roundScores: number[] };
 
 export type Final = { order: Kind[]; standings: Standing[] };
 

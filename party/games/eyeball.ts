@@ -10,7 +10,7 @@ import {
   answerError,
   cleanAnswer,
   makeRound,
-  rankRound,
+  scoreFromError,
   shuffle,
   type Answer,
   type Kind,
@@ -19,7 +19,7 @@ import {
 
 // Eyeball: five minigames (Count, Angle, Track, Tempo, Split), each played
 // once per game in a random order. Every round ranks players by how close
-// they got, for 5 / 3 / 2 / 1 points; most points after five rounds wins.
+// they got, out of 100; the best average after five rounds wins.
 
 type Player = {
   id: string;
@@ -31,13 +31,13 @@ type Player = {
   isHost: boolean;
   answer: Answer | null;
   ready: boolean;
-  totalPoints: number;
-  roundPoints: number[];
+  totalScore: number;
+  roundScores: number[];
 };
 
 type Phase = "lobby" | "playing" | "reveal" | "final";
 
-type Result = { id: string; name: string; answer: Answer | null; error: number | null; points: number };
+type Result = { id: string; name: string; answer: Answer | null; error: number | null; score: number };
 
 export default class Eyeball extends GameServer<Player> {
   persistKeys = ["players", "phase", "order", "roundNumber", "spec", "roundEndsAt", "results"];
@@ -76,8 +76,8 @@ export default class Eyeball extends GameServer<Player> {
         isHost,
         answer: null,
         ready: false,
-        totalPoints: 0,
-        roundPoints: [],
+        totalScore: 0,
+        roundScores: [],
       });
     }
     this.connIndex.set(connection.id, pid);
@@ -134,8 +134,8 @@ export default class Eyeball extends GameServer<Player> {
   // A fresh game: scores cleared and the five minigames in a new order.
   newGame() {
     for (const p of this.players.values()) {
-      p.totalPoints = 0;
-      p.roundPoints = [];
+      p.totalScore = 0;
+      p.roundScores = [];
       p.ready = false;
     }
     this.order = shuffle(KINDS);
@@ -214,16 +214,17 @@ export default class Eyeball extends GameServer<Player> {
     await this.ctx.storage.deleteAlarm();
 
     const players = [...this.players.values()];
-    const ranked = rankRound(
-      players.map((p) => ({ id: p.id, error: p.answer == null ? null : answerError(spec, p.answer) }))
-    );
-    this.results = ranked.map((r) => {
-      const p = this.players.get(r.id)!;
-      p.totalPoints += r.points;
-      p.roundPoints.push(r.points);
-      p.ready = false;
-      return { id: p.id, name: p.name, answer: p.answer, error: r.error, points: r.points };
-    });
+    // No answer in time scores 0.
+    this.results = players
+      .map((p) => {
+        const error = p.answer == null ? null : answerError(spec, p.answer);
+        const score = error === null ? 0 : scoreFromError(spec.kind, error);
+        p.totalScore += score;
+        p.roundScores.push(score);
+        p.ready = false;
+        return { id: p.id, name: p.name, answer: p.answer, error, score };
+      })
+      .sort((a, b) => b.score - a.score);
 
     this.broadcastReveal();
     this.broadcastPlayers();
@@ -291,8 +292,13 @@ export default class Eyeball extends GameServer<Player> {
 
   computeStandings() {
     return [...this.players.values()]
-      .map((p) => ({ id: p.id, name: p.name, points: p.totalPoints, roundPoints: p.roundPoints }))
-      .sort((a, b) => b.points - a.points);
+      .map((p) => ({
+        id: p.id,
+        name: p.name,
+        avgScore: Math.round((p.totalScore / this.maxRounds) * 10) / 10,
+        roundScores: p.roundScores,
+      }))
+      .sort((a, b) => b.avgScore - a.avgScore);
   }
 
   sendStateTo(connection: Connection) {

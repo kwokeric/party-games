@@ -42,7 +42,7 @@ export function LobbyView({ room, players, myId, send }: Props) {
         <>
           <li>Five quick rounds, a different test each time and in a random order: Count, Angle, Track, Tempo and Split.</li>
           <li>Watch closely, then give your best guess before the timer runs out.</li>
-          <li>Closest each round gets 5 points, then 3, 2 and 1. Most points after five rounds wins.</li>
+          <li>Each round is scored out of 100 for how close you get. Best average after five rounds wins.</li>
         </>
       }
       players={players}

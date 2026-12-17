@@ -14,7 +14,7 @@ import {
   makeSplit,
   makeTempo,
   makeTrack,
-  rankRound,
+  scoreFromError,
   shuffle,
   simulateTrack,
   splitTarget,
@@ -167,29 +167,20 @@ describe("answers", () => {
   });
 });
 
-describe("rankRound", () => {
-  it("gives 5, 3, 2, 1 and then nothing", () => {
-    const ranked = rankRound(["a", "b", "c", "d", "e"].map((id, i) => ({ id, error: i })));
-    expect(ranked.map((r) => r.points)).toEqual([5, 3, 2, 1, 0]);
+describe("scoreFromError", () => {
+  it("gives 100 for spot on and never less than 0", () => {
+    for (const kind of KINDS) {
+      expect(scoreFromError(kind, 0)).toBe(100);
+      expect(scoreFromError(kind, 1_000)).toBe(0);
+    }
   });
 
-  it("lets ties share the better place", () => {
-    const ranked = rankRound([
-      { id: "a", error: 1 },
-      { id: "b", error: 1 },
-      { id: "c", error: 2 },
-    ]);
-    expect(ranked.map((r) => r.points)).toEqual([5, 5, 2]);
-  });
-
-  it("puts players who didn't answer last with no points", () => {
-    const ranked = rankRound([
-      { id: "a", error: null },
-      { id: "b", error: 3 },
-    ]);
-    expect(ranked).toEqual([
-      { id: "b", error: 3, points: 5 },
-      { id: "a", error: null, points: 0 },
-    ]);
+  it("falls evenly as the answer gets further off", () => {
+    expect(scoreFromError("angle", 9)).toBe(90);
+    expect(scoreFromError("angle", 45)).toBe(50);
+    expect(scoreFromError("count", 0.06)).toBe(90);
+    expect(scoreFromError("split", 0.03)).toBe(90);
+    expect(scoreFromError("tempo", 0.03)).toBe(90);
+    expect(scoreFromError("track", 0.05)).toBe(90);
   });
 });

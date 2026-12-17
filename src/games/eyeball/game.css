@@ -423,27 +423,17 @@ html.eb-no-scroll body {
   color: var(--pv-ink);
 }
 
-/* Points from each round on the final standings. */
+/* Each round's score on the final standings: one bar per round. */
 .eb-history {
   flex: none;
   display: flex;
-  gap: 3px;
+  align-items: flex-end;
+  gap: 2px;
+  height: 22px;
 }
 
 .eb-history span {
-  width: 18px;
-  height: 20px;
-  border-radius: 6px;
-  background: var(--pv-accent-soft);
-  color: var(--pv-accent-dark);
-  font-size: 11px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.eb-history span.is-zero {
-  background: var(--pv-field);
-  color: var(--pv-ink-faint);
+  width: 5px;
+  border-radius: 2px;
+  background: var(--pv-accent);
 }

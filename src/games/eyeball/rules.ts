@@ -15,8 +15,17 @@ export const KIND_TITLES: Record<Kind, string> = {
   split: "Split",
 };
 
-/** Points for 1st, 2nd, 3rd and 4th each round; everyone else gets 0. */
-export const RANK_POINTS = [5, 3, 2, 1];
+/**
+ * Each round is scored out of 100: 100 for spot on, falling evenly to 0
+ * at this much error (in the round's own unit, as answerError gives it).
+ */
+export const ZERO_SCORE_AT: Record<Kind, number> = {
+  count: 0.6, // 60% off
+  angle: 90, // 90 degrees off
+  track: 0.5, // half the room off
+  tempo: 0.3, // gaps 30% off
+  split: 0.3, // 30% of the line off
+};
 
 /**
  * How long each round lasts on the server, from the moment it starts.
@@ -337,24 +346,10 @@ export function answerError(spec: Spec, answer: Answer): number {
   }
 }
 
-export type Ranked = { id: string; error: number | null; points: number };
-
-/**
- * Ranks a round by error: 5, 3, 2 and 1 points down the order. Ties share
- * the better place's points, and anyone who didn't answer gets nothing.
- */
-export function rankRound(entries: { id: string; error: number | null }[]): Ranked[] {
-  const answered = entries.filter((e) => e.error !== null).sort((a, b) => (a.error as number) - (b.error as number));
-  const out: Ranked[] = [];
-  answered.forEach((e, i) => {
-    const place = i > 0 && same(e.error as number, answered[i - 1].error as number) ? out[i - 1] : null;
-    out.push({ ...e, points: place ? place.points : (RANK_POINTS[i] ?? 0) });
-  });
-  for (const e of entries) if (e.error === null) out.push({ ...e, points: 0 });
-  return out;
+/** A round's score out of 100 for an error from answerError. */
+export function scoreFromError(kind: Kind, error: number): number {
+  return Math.round(100 * Math.max(0, 1 - error / ZERO_SCORE_AT[kind]));
 }
-
-const same = (a: number, b: number) => Math.abs(a - b) < 1e-9;
 
 function round3(n: number) {
   return Math.round(n * 1000) / 1000;

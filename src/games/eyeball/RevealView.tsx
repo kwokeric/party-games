@@ -66,7 +66,7 @@ export function RevealView({ room, connected, reveal, players, myId, send }: Pro
       <section className="play-card">
         <div className="play-card-head">
           <h2>Results</h2>
-          <span>Points</span>
+          <span>Score</span>
         </div>
         <ol className="play-list">
           {results.map((r, i) => {
@@ -90,7 +90,7 @@ export function RevealView({ room, connected, reveal, players, myId, send }: Pro
                     )}
                   </span>
                 }
-                score={`+${r.points}`}
+                score={String(r.score)}
                 ready={players.find((p) => p.id === r.id)?.ready ?? false}
               />
             );

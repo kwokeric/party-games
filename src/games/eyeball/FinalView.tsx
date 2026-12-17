@@ -10,8 +10,6 @@ type Props = {
   send: (message: object) => void;
 };
 
-const pts = (n: number) => `${n} pt${n === 1 ? "" : "s"}`;
-
 export function FinalView({ room, final, players, myId, send }: Props) {
   const { order, standings } = final;
   const winner = standings[0];
@@ -33,16 +31,16 @@ export function FinalView({ room, final, players, myId, send }: Props) {
           <span className="play-label">Winner</span>
           <h2>{winner?.name ?? "-"}</h2>
           <p>
-            <b>{winner ? pts(winner.points) : "-"}</b> from {order.length} rounds
+            <b>{winner ? winner.avgScore.toFixed(1) : "-"}</b> average score
           </p>
         </div>
-        <Podium entries={standings.map((s) => ({ ...s, score: pts(s.points) }))} avatarIndex={indexOf} />
+        <Podium entries={standings.map((s) => ({ ...s, score: s.avgScore.toFixed(1) }))} avatarIndex={indexOf} />
       </section>
 
       <section className="play-card">
         <div className="play-card-head">
           <h2>Final standings</h2>
-          <span>Each round · total</span>
+          <span>Each round · avg</span>
         </div>
         <ol className="play-list">
           {standings.map((s, i) => (
@@ -53,7 +51,7 @@ export function FinalView({ room, final, players, myId, send }: Props) {
               avatarIndex={indexOf(s.id)}
               isYou={s.id === myId}
               extra={<History standing={s} />}
-              score={String(s.points)}
+              score={s.avgScore.toFixed(1)}
               ready={players.find((p) => p.id === s.id)?.ready ?? false}
             />
           ))}
@@ -63,14 +61,12 @@ export function FinalView({ room, final, players, myId, send }: Props) {
   );
 }
 
-// Points from each round, in the order they were played.
+// One small bar per round (taller = closer), like Match the Color.
 function History({ standing }: { standing: Standing }) {
   return (
-    <span className="eb-history" aria-label={`Points each round: ${standing.roundPoints.join(", ")}`}>
-      {standing.roundPoints.map((p, i) => (
-        <span key={i} className={p ? undefined : "is-zero"}>
-          {p}
-        </span>
+    <span className="eb-history" aria-label={`Each round: ${standing.roundScores.join(", ")}`}>
+      {standing.roundScores.map((score, i) => (
+        <span key={i} style={{ height: `${Math.max(2, Math.round((score / 100) * 22))}px` }} />
       ))}
     </span>
   );
