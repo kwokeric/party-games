@@ -10,6 +10,32 @@
 export const SEAT_GRACE_MS = 5 * 60_000;
 
 type Seat = { connected: boolean };
+type HostSeat = Seat & { isHost: boolean };
+
+/**
+ * Hands the host role on when the host is gone: to the earliest-joined
+ * player (Map order is join order) who is still connected, or failing
+ * that the earliest-joined one left. `gone` are players who can't take
+ * it (they left, or are about to lose their seat). Returns whether the
+ * host changed.
+ */
+export function passHost(players: ReadonlyMap<string, HostSeat>, gone: ReadonlySet<string> = new Set()): boolean {
+  const seats = [...players.entries()];
+  const host = seats.find(([id, p]) => p.isHost && !gone.has(id));
+  if (host) return false;
+  const candidates = seats.filter(([id]) => !gone.has(id));
+  const next = candidates.find(([, p]) => p.connected) ?? candidates[0];
+  let changed = false;
+  for (const [, p] of seats) {
+    if (p.isHost) changed = true;
+    p.isHost = false;
+  }
+  if (next) {
+    next[1].isHost = true;
+    changed = true;
+  }
+  return changed;
+}
 
 /** Remembers since when each disconnected player has been away. */
 export class AwayTracker {
@@ -24,6 +50,11 @@ export class AwayTracker {
     for (const id of this.#since.keys()) {
       if (!players.has(id)) this.#since.delete(id);
     }
+  }
+
+  /** Treats a player as away long enough already, e.g. one who said they left. */
+  markGone(id: string) {
+    this.#since.set(id, Number.NEGATIVE_INFINITY);
   }
 
   /** The ids of players who have been away for at least `graceMs`. */

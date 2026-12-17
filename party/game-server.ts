@@ -1,5 +1,5 @@
 import { Server, type Connection } from "partyserver";
-import { AwayTracker } from "./seats";
+import { AwayTracker, passHost, SEAT_GRACE_MS } from "./seats";
 
 // Shared base for every game party. It adds these on top of partyserver's
 // Server, so a flaky phone connection doesn't end someone's game:
@@ -35,6 +35,17 @@ import { AwayTracker } from "./seats";
 //    client sends "time-up"; if the server's `roundEndsAt` deadline really
 //    has passed, the game's onAlarm runs right away instead of waiting on a
 //    late alarm. Each deadline is handled once, whichever arrives first.
+//
+// 5. The host role never gets stuck with someone who's gone. A page that's
+//    closing (tab closed, back to the home page) says it's leaving, over
+//    the socket and as a beacon to /parties/<game>/<room>/leave (a socket
+//    message sent while a page unloads often never gets out). If that
+//    player hasn't reconnected within LEAVE_GRACE_MS (a reload comes back
+//    well within it), they've left: their seat goes (in the lobby right
+//    away, otherwise at the next round), and if they were the host, the
+//    next player to have joined who's still here becomes host. A host who
+//    is away for SEAT_GRACE_MS without saying so (the message can't always
+//    get out) hands the role on the same way.
 
 // Clients ping every 15s while their page is running.
 const STALE_CONNECTION_MS = 45_000;
@@ -44,6 +55,11 @@ const STALE_SWEEP_MS = 10_000;
 // A "time-up" may arrive slightly before the deadline when the client's
 // clock estimate is a little off.
 const TIME_UP_TOLERANCE_MS = 500;
+// How long a player who said they're leaving has to come back (a reload).
+const LEAVE_GRACE_MS = 10_000;
+// A leave beacon doesn't say which connection it's from; one this new is
+// most likely the reloaded page, so it's left open.
+const FRESH_CONNECTION_MS = 2_000;
 const SAVE_DELAY_MS = 100;
 // Stored values have a size cap, and Telestrations drawings can get large,
 // so the serialized state is split across numbered keys.
@@ -51,7 +67,7 @@ const CHUNK_SIZE = 100_000;
 const CHUNK_PREFIX = "game-state:";
 const CHUNK_COUNT_KEY = "game-state-chunks";
 
-type SeatLike = { connected: boolean; connectionId: string | null };
+type SeatLike = { connected: boolean; connectionId: string | null; isHost: boolean };
 
 // JSON can't hold Maps or Sets, and nearly every game keeps players in a Map.
 function replacer(_key: string, value: unknown) {
@@ -71,6 +87,8 @@ function reviver(_key: string, value: unknown) {
 
 export abstract class GameServer<P extends SeatLike = SeatLike> extends Server {
   abstract players: Map<string, P>;
+  /** Connection id → player id. */
+  abstract connIndex: Map<string, string>;
   abstract phase: string;
   abstract broadcastPlayers(): void;
   /** Field names on this server that hold game state worth keeping. */
@@ -81,10 +99,12 @@ export abstract class GameServer<P extends SeatLike = SeatLike> extends Server {
   // Each live connection and the last time it sent anything, by connection
   // id. The connection is kept here too: partyserver forgets one that
   // errors, and the sweep still needs it to close the player's seat.
-  #live = new Map<string, { connection: Connection; seen: number }>();
+  #live = new Map<string, { connection: Connection; seen: number; opened: number }>();
   #sweepTimer: ReturnType<typeof setInterval> | null = null;
   // The roundEndsAt deadline whose timeout has already run.
   #handledDeadline = 0;
+  // Players who said they're leaving, and when.
+  #leaving = new Map<string, number>();
 
   constructor(ctx: DurableObjectState, env: any) {
     super(ctx, env);
@@ -99,10 +119,14 @@ export abstract class GameServer<P extends SeatLike = SeatLike> extends Server {
     const originalOnConnect = self.onConnect.bind(this);
     self.onConnect = (connection: Connection, ...rest: unknown[]) => {
       connection.send(JSON.stringify({ type: "clock", now: Date.now() }));
-      this.#live.set(connection.id, { connection, seen: Date.now() });
+      this.#live.set(connection.id, { connection, seen: Date.now(), opened: Date.now() });
       this.#startSweep();
       const result = originalOnConnect(connection, ...rest);
       this.#away.update(this.players, Date.now());
+      // Back after saying they were leaving (a reload): they never left.
+      for (const id of this.#leaving.keys()) {
+        if (this.players.get(id)?.connected) this.#leaving.delete(id);
+      }
       return this.#thenSave(result);
     };
 
@@ -128,6 +152,11 @@ export abstract class GameServer<P extends SeatLike = SeatLike> extends Server {
       }
       // The answer to the sweep's ping.
       if (message === "pong") return;
+      if (message === "leave") {
+        const pid = this.connIndex.get(connection.id);
+        if (pid) this.#markLeaving(pid, connection);
+        return;
+      }
       if (message === "time-up") {
         return this.#thenSave(this.#runTimeout(originalOnAlarm, true));
       }
@@ -180,12 +209,62 @@ export abstract class GameServer<P extends SeatLike = SeatLike> extends Server {
           } catch {}
         }
       }
-      if (this.phase === "lobby" && this.dropAwayPlayers()) {
-        this.broadcastPlayers();
-        this.scheduleSave();
-      }
+      this.#settleSeats();
       if (this.#live.size === 0) this.#stopSweep();
     }, STALE_SWEEP_MS);
+  }
+
+  // The beacon a closing page sends (see src/shared/connection.ts). It only
+  // starts the clock: a player who is connected again by the time it runs
+  // out keeps everything.
+  async onRequest(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    if (request.method === "POST" && url.pathname.endsWith("/leave")) {
+      const pid = url.searchParams.get("pid");
+      if (pid && this.players.has(pid)) this.#markLeaving(pid);
+      return new Response(null, { status: 204 });
+    }
+    return new Response("Not found", { status: 404 });
+  }
+
+  // The leaving page's socket often stays open a while (browsers don't
+  // always close it as they leave), which would keep the player looking
+  // connected, so it's closed here. A message names its connection; for a
+  // beacon, it's that player's connections but a brand new one.
+  #markLeaving(pid: string, from?: Connection) {
+    const now = Date.now();
+    this.#leaving.set(pid, now);
+    for (const [id, live] of [...this.#live]) {
+      if (this.connIndex.get(id) !== pid) continue;
+      if (from ? id !== from.id : now - live.opened < FRESH_CONNECTION_MS) continue;
+      try {
+        live.connection.close(4001, "left");
+      } catch {}
+      (this as any).onClose(live.connection, 4001, "left", true);
+    }
+    setTimeout(() => this.#settleSeats(), LEAVE_GRACE_MS + 50);
+  }
+
+  // Lets go of players who left (said so and didn't come back) and, in the
+  // lobby, of seats away too long, and makes sure the host is someone who's
+  // still here. Run by the sweep and after each "leave".
+  #settleSeats() {
+    const now = Date.now();
+    let changed = false;
+    for (const [id, at] of this.#leaving) {
+      if (now - at < LEAVE_GRACE_MS) continue;
+      this.#leaving.delete(id);
+      if (this.players.get(id)?.connected === false) this.#away.markGone(id);
+    }
+    if (this.phase === "lobby" && this.dropAwayPlayers()) changed = true;
+    // Mid-game, seats stay until the next round, but a host who's gone
+    // shouldn't hold everyone up until then.
+    const gone = new Set(this.#away.expired(this.players, now, SEAT_GRACE_MS));
+    if (passHost(this.players, gone)) changed = true;
+    if (changed) {
+      this.broadcastPlayers();
+      this.scheduleSave();
+    }
   }
 
   #stopSweep() {
@@ -272,6 +351,7 @@ export abstract class GameServer<P extends SeatLike = SeatLike> extends Server {
   dropAwayPlayers(): boolean {
     const gone = this.#away.expired(this.players, Date.now());
     for (const pid of gone) this.players.delete(pid);
+    if (gone.length > 0) passHost(this.players);
     return gone.length > 0;
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AwayTracker, SEAT_GRACE_MS } from "./seats";
+import { AwayTracker, passHost, SEAT_GRACE_MS } from "./seats";
 
 function seats(entries: Record<string, boolean>) {
   return new Map(Object.entries(entries).map(([id, connected]) => [id, { connected }]));
@@ -57,5 +57,64 @@ describe("AwayTracker", () => {
     const players = seats({ a: false });
     expect(tracker.expired(players, 0)).toEqual([]);
     expect(tracker.expired(players, SEAT_GRACE_MS)).toEqual(["a"]);
+  });
+});
+
+describe("AwayTracker.markGone", () => {
+  it("lets go of a player who left right away", () => {
+    const tracker = new AwayTracker();
+    const players = seats({ a: true, b: false });
+    tracker.update(players, 1_000);
+    tracker.markGone("b");
+    expect(tracker.expired(players, 1_001)).toEqual(["b"]);
+  });
+
+  it("forgets it once they're back", () => {
+    const tracker = new AwayTracker();
+    const players = seats({ a: true, b: false });
+    tracker.markGone("b");
+    players.get("b")!.connected = true;
+    expect(tracker.expired(players, 1_000)).toEqual([]);
+  });
+});
+
+describe("passHost", () => {
+  function table(entries: [string, boolean, boolean][]) {
+    return new Map(entries.map(([id, connected, isHost]) => [id, { connected, isHost }]));
+  }
+  const hostOf = (players: Map<string, { isHost: boolean }>) => [...players].filter(([, p]) => p.isHost).map(([id]) => id);
+
+  it("leaves a host who's still here alone", () => {
+    const players = table([["a", false, true], ["b", true, false]]);
+    expect(passHost(players)).toBe(false);
+    expect(hostOf(players)).toEqual(["a"]);
+  });
+
+  it("goes to the second player to join when the host's seat is gone", () => {
+    const players = table([["b", true, false], ["c", true, false]]);
+    expect(passHost(players)).toBe(true);
+    expect(hostOf(players)).toEqual(["b"]);
+  });
+
+  it("goes to the next player when the host has left but still has a seat", () => {
+    const players = table([["a", false, true], ["b", true, false], ["c", true, false]]);
+    expect(passHost(players, new Set(["a"]))).toBe(true);
+    expect(hostOf(players)).toEqual(["b"]);
+  });
+
+  it("skips players who aren't connected", () => {
+    const players = table([["a", false, true], ["b", false, false], ["c", true, false]]);
+    passHost(players, new Set(["a"]));
+    expect(hostOf(players)).toEqual(["c"]);
+  });
+
+  it("still picks someone when nobody is connected", () => {
+    const players = table([["b", false, false], ["c", false, false]]);
+    passHost(players);
+    expect(hostOf(players)).toEqual(["b"]);
+  });
+
+  it("reports no change for an empty room", () => {
+    expect(passHost(table([]))).toBe(false);
   });
 });

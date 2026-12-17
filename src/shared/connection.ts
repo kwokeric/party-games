@@ -277,10 +277,31 @@ export function connectGame({ party, room, params = {}, onMessage, onStatus }: C
   function onPageShow(event: PageTransitionEvent) {
     if (event.persisted) wake(true);
   }
+  // The page is going away (tab closed, back to the home page, reload):
+  // tell the server, so a host who left hands the role on. A reload comes
+  // straight back and keeps everything; see party/game-server.ts.
+  // A socket message sent while the page unloads often never gets out, so
+  // it goes as a beacon too, which browsers deliver even then.
+  const leaveUrl = params.pid
+    ? `${location.protocol}//${location.host}/parties/${party}/${room}/leave?pid=${encodeURIComponent(params.pid)}`
+    : null;
+  function onPageHide() {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      try {
+        ws.send("leave");
+      } catch {}
+    }
+    if (leaveUrl) {
+      try {
+        navigator.sendBeacon(leaveUrl);
+      } catch {}
+    }
+  }
   document.addEventListener("visibilitychange", onVisibility);
   window.addEventListener("online", onOnline);
   window.addEventListener("focus", onVisibility);
   window.addEventListener("pageshow", onPageShow);
+  window.addEventListener("pagehide", onPageHide);
 
   open();
 
@@ -320,6 +341,7 @@ export function connectGame({ party, room, params = {}, onMessage, onStatus }: C
       window.removeEventListener("online", onOnline);
       window.removeEventListener("focus", onVisibility);
       window.removeEventListener("pageshow", onPageShow);
+      window.removeEventListener("pagehide", onPageHide);
       const old = ws;
       ws = null;
       outbox = [];
