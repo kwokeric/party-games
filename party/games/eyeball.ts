@@ -209,22 +209,35 @@ export default class Eyeball extends GameServer<Player> {
 
   async reveal() {
     const spec = this.spec;
-    if (!spec) return;
+    if (!spec || this.phase !== "playing") return;
+
+    // Scores first, and only then the move to "reveal": if anything here
+    // failed, the round would still be open and could end again, instead
+    // of the room being stuck on a reveal nobody ever received.
+    const results = [...this.players.values()]
+      .map((p) => {
+        // No answer in time scores 0. An answer that can't be scored (say,
+        // from before an update changed the round) scores 0 too.
+        let error: number | null = null;
+        try {
+          error = p.answer == null ? null : answerError(spec, p.answer);
+        } catch {
+          error = null;
+        }
+        const score = error === null || !Number.isFinite(error) ? 0 : scoreFromError(spec.kind, error);
+        return { player: p, result: { id: p.id, name: p.name, answer: p.answer, error, score } };
+      })
+      .sort((a, b) => b.result.score - a.result.score);
+
+    for (const { player: p, result } of results) {
+      // Players saved by an older version of the game may be missing these.
+      p.totalScore = (Number.isFinite(p.totalScore) ? p.totalScore : 0) + result.score;
+      p.roundScores = [...(Array.isArray(p.roundScores) ? p.roundScores : []), result.score];
+      p.ready = false;
+    }
+    this.results = results.map((r) => r.result);
     this.phase = "reveal";
     await this.ctx.storage.deleteAlarm();
-
-    const players = [...this.players.values()];
-    // No answer in time scores 0.
-    this.results = players
-      .map((p) => {
-        const error = p.answer == null ? null : answerError(spec, p.answer);
-        const score = error === null ? 0 : scoreFromError(spec.kind, error);
-        p.totalScore += score;
-        p.roundScores.push(score);
-        p.ready = false;
-        return { id: p.id, name: p.name, answer: p.answer, error, score };
-      })
-      .sort((a, b) => b.score - a.score);
 
     this.broadcastReveal();
     this.broadcastPlayers();
@@ -295,7 +308,7 @@ export default class Eyeball extends GameServer<Player> {
       .map((p) => ({
         id: p.id,
         name: p.name,
-        avgScore: Math.round((p.totalScore / this.maxRounds) * 10) / 10,
+        avgScore: Math.round(((Number.isFinite(p.totalScore) ? p.totalScore : 0) / this.maxRounds) * 10) / 10,
         roundScores: p.roundScores,
       }))
       .sort((a, b) => b.avgScore - a.avgScore);

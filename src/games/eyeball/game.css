@@ -183,6 +183,10 @@ html.eb-no-scroll body {
   font-size: 40px;
 }
 
+.eb-svg-label.is-accent {
+  fill: var(--pv-accent);
+}
+
 .eb-svg-label.is-soft {
   fill: var(--pv-ink-soft);
 }
