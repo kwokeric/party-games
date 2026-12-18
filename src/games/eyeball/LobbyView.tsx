@@ -1,11 +1,14 @@
 import { Lobby } from "../../shared/Lobby";
+import { KINDS, KIND_TITLES, MAX_ROUNDS, MIN_ROUNDS, type Kind, type Settings } from "./rules";
 import type { Player } from "./types";
 
 type Props = {
   room: string | null;
   players: Player[];
   myId: string | null;
+  settings: Settings;
   send: (message: object) => void;
+  changeSettings: (next: Settings) => void;
 };
 
 // A few dots, an angle and a split line: a taste of the rounds.
@@ -14,10 +17,15 @@ const PREVIEW_DOTS = [
   [80, 54], [44, 96], [86, 80], [36, 116], [70, 112], [92, 104], [54, 126], [20, 98], [82, 130], [30, 136],
 ];
 
-export function LobbyView({ room, players, myId, send }: Props) {
+export function LobbyView({ room, players, myId, settings, send, changeSettings }: Props) {
   const me = players.find((p) => p.id === myId);
   const amHost = me?.isHost ?? false;
   const host = players.find((p) => p.isHost);
+  const noKinds = settings.kinds.length === 0;
+
+  let hint: string | undefined;
+  if (!amHost) hint = noKinds ? "Waiting for the host to pick a minigame…" : `Waiting for ${host?.name ?? "the host"} to start the game`;
+  else if (noKinds) hint = "Pick at least one minigame.";
 
   return (
     <Lobby
@@ -40,19 +48,94 @@ export function LobbyView({ room, players, myId, send }: Props) {
       }
       howTo={
         <>
-          <li>Five quick rounds, a different test each time and in a random order: Count, Angle, Track, Tempo and Split.</li>
+          <li>Quick tests of your eye, in a random order: Count, Angle, Track, Tempo, Split and Clock.</li>
           <li>Watch closely, then give your best guess before the timer runs out.</li>
-          <li>Each round is scored out of 100 for how close you get. Best average after five rounds wins.</li>
+          <li>Each round is scored out of 100 for how close you get. Best average at the end wins.</li>
         </>
+      }
+      settings={
+        amHost ? (
+          <SettingsPanel settings={settings} changeSettings={changeSettings} />
+        ) : (
+          <p id="lobby-settings-summary" className="lobby-settings-summary">
+            {settingsChips(settings).join(" · ")}
+          </p>
+        )
       }
       players={players}
       myId={myId}
-      hint={amHost ? undefined : `Waiting for ${host?.name ?? "the host"} to start the game`}
+      hint={hint}
       action={
         amHost
-          ? { label: "Start game", onClick: () => send({ type: "start" }) }
+          ? { label: "Start game", onClick: () => send({ type: "start" }), disabled: noKinds }
           : { label: me?.ready ? "Not ready" : "Ready up", onClick: () => send({ type: "ready" }), active: me?.ready }
       }
     />
   );
+}
+
+function SettingsPanel({ settings, changeSettings }: Pick<Props, "settings" | "changeSettings">) {
+  const { kinds, rounds } = settings;
+  const allOn = kinds.length === KINDS.length;
+  const setRounds = (n: number) => changeSettings({ ...settings, rounds: Math.min(MAX_ROUNDS, Math.max(MIN_ROUNDS, n)) });
+  // Kept in the lobby's order, as the server keeps them.
+  const toggle = (kind: Kind) => {
+    const on = (k: Kind) => (k === kind ? !kinds.includes(kind) : kinds.includes(k));
+    changeSettings({ ...settings, kinds: KINDS.filter(on) });
+  };
+
+  let roundsSub = "One of each minigame";
+  if (kinds.length === 0) roundsSub = "Pick a minigame below";
+  else if (rounds < kinds.length) roundsSub = `A random ${rounds} of your ${kinds.length} minigames`;
+  else if (rounds > kinds.length) roundsSub = kinds.length === 1 ? "The same minigame every round" : "Some minigames come up more than once";
+
+  return (
+    <div id="lobby-settings-panel" className="lobby-panel">
+      <h3>Game settings</h3>
+      <div className="eb-set-row">
+        <div>
+          <div className="eb-set-label">Rounds</div>
+          <div className="eb-set-sub">{roundsSub}</div>
+        </div>
+        <div className="lobby-stepper">
+          <button className="lobby-stepper-btn" type="button" aria-label="Fewer rounds" disabled={rounds <= MIN_ROUNDS} onClick={() => setRounds(rounds - 1)}>
+            −
+          </button>
+          <span className="lobby-stepper-val">{rounds}</span>
+          <button className="lobby-stepper-btn" type="button" aria-label="More rounds" disabled={rounds >= MAX_ROUNDS} onClick={() => setRounds(rounds + 1)}>
+            +
+          </button>
+        </div>
+      </div>
+      <div className="eb-set-row is-kinds">
+        <div className="eb-set-label">Minigames</div>
+        <span className={"eb-kinds-count" + (kinds.length === 0 ? " is-empty" : "")}>
+          {kinds.length} of {KINDS.length}
+        </span>
+        <button className="eb-link-btn" type="button" onClick={() => changeSettings({ ...settings, kinds: allOn ? [] : [...KINDS] })}>
+          {allOn ? "Clear" : "Select all"}
+        </button>
+      </div>
+      <div className="eb-chips">
+        {KINDS.map((kind) => (
+          <button
+            key={kind}
+            className={"eb-chip" + (kinds.includes(kind) ? " is-selected" : "")}
+            type="button"
+            aria-pressed={kinds.includes(kind)}
+            onClick={() => toggle(kind)}
+          >
+            {KIND_TITLES[kind]}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** The settings in a few words, for the guests' summary and the Next game card. */
+export function settingsChips({ kinds, rounds }: Settings): string[] {
+  const which =
+    kinds.length === KINDS.length ? "All minigames" : kinds.length === 0 ? "No minigames" : kinds.map((k) => KIND_TITLES[k]).join(", ");
+  return [`${rounds} round${rounds === 1 ? "" : "s"}`, which];
 }

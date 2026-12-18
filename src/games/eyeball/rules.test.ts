@@ -3,12 +3,19 @@ import {
   BALL_R,
   COUNT_MAX,
   COUNT_MIN,
+  CLOCK_MAX_S,
+  CLOCK_MIN_S,
+  DEFAULT_SETTINGS,
   KINDS,
+  MAX_ROUNDS,
   TRACK_H,
   angleDiff,
   answerError,
   cleanAnswer,
+  cleanSettings,
   makeAngle,
+  makeClock,
+  makeOrder,
   makeCount,
   makeRound,
   makeSplit,
@@ -19,6 +26,7 @@ import {
   simulateTrack,
   splitTarget,
   tappedBpm,
+  type Kind,
   type TempoSpec,
 } from "./rules";
 
@@ -182,5 +190,102 @@ describe("scoreFromError", () => {
     expect(scoreFromError("split", 0.03)).toBe(90);
     expect(scoreFromError("tempo", 0.03)).toBe(90);
     expect(scoreFromError("track", 0.05)).toBe(90);
+  });
+});
+
+describe("settings", () => {
+  it("starts with every minigame, one round each", () => {
+    expect(DEFAULT_SETTINGS.kinds).toEqual(KINDS);
+    expect(DEFAULT_SETTINGS.rounds).toBe(KINDS.length);
+  });
+
+  it("keeps only known minigames, in the lobby's order", () => {
+    const out = cleanSettings({ kinds: ["split", "nope", "count", "count"] }, DEFAULT_SETTINGS);
+    expect(out.kinds).toEqual(["count", "split"]);
+    expect(out.rounds).toBe(DEFAULT_SETTINGS.rounds);
+  });
+
+  it("keeps rounds between 1 and the most allowed", () => {
+    expect(cleanSettings({ rounds: 0 }, DEFAULT_SETTINGS).rounds).toBe(1);
+    expect(cleanSettings({ rounds: 99 }, DEFAULT_SETTINGS).rounds).toBe(MAX_ROUNDS);
+    expect(cleanSettings({ rounds: "7" }, DEFAULT_SETTINGS).rounds).toBe(DEFAULT_SETTINGS.rounds);
+  });
+
+  it("ignores something that isn't settings", () => {
+    expect(cleanSettings(null, DEFAULT_SETTINGS)).toEqual(DEFAULT_SETTINGS);
+  });
+});
+
+describe("round order", () => {
+  it("plays each chosen minigame once when rounds match", () => {
+    for (let seed = 1; seed < 40; seed++) {
+      expect([...makeOrder(KINDS, KINDS.length, seeded(seed))].sort()).toEqual([...KINDS].sort());
+    }
+  });
+
+  it("plays only the chosen minigames", () => {
+    const kinds: Kind[] = ["count", "clock"];
+    for (let seed = 1; seed < 40; seed++) {
+      for (const k of makeOrder(kinds, 7, seeded(seed))) expect(kinds).toContain(k);
+    }
+  });
+
+  it("plays a random few when there are fewer rounds than minigames", () => {
+    const picks = new Set<string>();
+    for (let seed = 1; seed < 40; seed++) {
+      const order = makeOrder(KINDS, 3, seeded(seed));
+      expect(order).toHaveLength(3);
+      expect(new Set(order).size).toBe(3);
+      picks.add([...order].sort().join());
+    }
+    expect(picks.size).toBeGreaterThan(5);
+  });
+
+  it("spreads repeats evenly and never plays the same one twice in a row", () => {
+    for (let seed = 1; seed < 60; seed++) {
+      const order = makeOrder(["count", "angle", "split"], 12, seeded(seed));
+      expect(order).toHaveLength(12);
+      for (let i = 1; i < order.length; i++) expect(order[i]).not.toBe(order[i - 1]);
+      for (const k of ["count", "angle", "split"]) expect(order.filter((o) => o === k)).toHaveLength(4);
+    }
+  });
+
+  it("repeats a lone minigame every round", () => {
+    expect(makeOrder(["tempo"], 4, seeded(3))).toEqual(["tempo", "tempo", "tempo", "tempo"]);
+  });
+
+  it("is empty with no minigames", () => {
+    expect(makeOrder([], 5)).toEqual([]);
+  });
+});
+
+describe("clock", () => {
+  it("asks for 3 to 12 whole seconds", () => {
+    const seen = new Set<number>();
+    const random = seeded(7);
+    for (let i = 0; i < 300; i++) {
+      const { seconds } = makeClock(random);
+      expect(Number.isInteger(seconds)).toBe(true);
+      expect(seconds).toBeGreaterThanOrEqual(CLOCK_MIN_S);
+      expect(seconds).toBeLessThanOrEqual(CLOCK_MAX_S);
+      seen.add(seconds);
+    }
+    expect(seen.size).toBe(CLOCK_MAX_S - CLOCK_MIN_S + 1);
+  });
+
+  it("scores by percent off, long or short", () => {
+    const spec = { kind: "clock" as const, seconds: 10 };
+    expect(answerError(spec, 11_000)).toBeCloseTo(0.1);
+    expect(answerError(spec, 9_000)).toBeCloseTo(0.1);
+    expect(scoreFromError("clock", answerError(spec, 10_000))).toBe(100);
+    expect(scoreFromError("clock", answerError(spec, 11_000))).toBe(75);
+    expect(scoreFromError("clock", answerError(spec, 20_000))).toBe(0);
+  });
+
+  it("takes a held time in whole milliseconds", () => {
+    const spec = { kind: "clock" as const, seconds: 7 };
+    expect(cleanAnswer(spec, 7012.6)).toBe(7013);
+    expect(cleanAnswer(spec, -5)).toBe(0);
+    expect(cleanAnswer(spec, [1, 2])).toBeNull();
   });
 });

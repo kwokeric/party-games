@@ -2,10 +2,10 @@
 // it) and the page (which draws it). Everything here is plain data and pure
 // functions, so both sides get the same answer from the same round.
 
-export type Kind = "count" | "angle" | "track" | "tempo" | "split";
+export type Kind = "count" | "angle" | "track" | "tempo" | "split" | "clock";
 
-/** Every game plays each minigame once, in a new random order. */
-export const KINDS: Kind[] = ["count", "angle", "track", "tempo", "split"];
+/** Every minigame, in the order the lobby lists them. */
+export const KINDS: Kind[] = ["count", "angle", "track", "tempo", "split", "clock"];
 
 export const KIND_TITLES: Record<Kind, string> = {
   count: "Count",
@@ -13,6 +13,7 @@ export const KIND_TITLES: Record<Kind, string> = {
   track: "Track",
   tempo: "Tempo",
   split: "Split",
+  clock: "Clock",
 };
 
 /**
@@ -25,6 +26,7 @@ export const ZERO_SCORE_AT: Record<Kind, number> = {
   track: 0.5, // half the room off
   tempo: 0.3, // gaps 30% off
   split: 0.3, // 30% of the line off
+  clock: 0.4, // 40% too long or short
 };
 
 /**
@@ -37,7 +39,50 @@ export const ROUND_MS: Record<Kind, number> = {
   track: 25_000,
   tempo: 35_000,
   split: 20_000,
+  clock: 30_000,
 };
+
+/* ---------------- Settings ---------------- */
+
+/** The host's choices: which minigames to play, and how many rounds. */
+export type Settings = { kinds: Kind[]; rounds: number };
+
+export const MIN_ROUNDS = 1;
+export const MAX_ROUNDS = 12;
+
+export const DEFAULT_SETTINGS: Settings = { kinds: [...KINDS], rounds: KINDS.length };
+
+/** Tidies settings from a page: known minigames only, in KINDS order, and rounds in range. */
+export function cleanSettings(next: unknown, current: Settings): Settings {
+  const out = { kinds: [...current.kinds], rounds: current.rounds };
+  if (!next || typeof next !== "object") return out;
+  const { kinds, rounds } = next as Partial<Record<keyof Settings, unknown>>;
+  if (Array.isArray(kinds)) out.kinds = KINDS.filter((k) => kinds.includes(k));
+  if (typeof rounds === "number" && Number.isFinite(rounds)) {
+    out.rounds = Math.min(MAX_ROUNDS, Math.max(MIN_ROUNDS, Math.round(rounds)));
+  }
+  return out;
+}
+
+/**
+ * A game's rounds: the chosen minigames shuffled, and shuffled again for
+ * as many rounds as it takes, so each comes up about as often as the others
+ * and never twice in a row. Fewer rounds than minigames plays a random few.
+ */
+export function makeOrder(kinds: Kind[], rounds: number, random: Random = Math.random): Kind[] {
+  if (kinds.length === 0) return [];
+  const order: Kind[] = [];
+  while (order.length < rounds) {
+    const batch = shuffle(kinds, random);
+    // Don't repeat the round just played across the join between batches.
+    if (batch.length > 1 && batch[0] === order[order.length - 1]) {
+      const j = 1 + Math.floor(random() * (batch.length - 1));
+      [batch[0], batch[j]] = [batch[j], batch[0]];
+    }
+    order.push(...batch);
+  }
+  return order.slice(0, rounds);
+}
 
 /** The "get ready" countdown before something is shown. */
 export const GET_READY_MS = 3_000;
@@ -82,9 +127,15 @@ export type SplitSpec = {
   ask: { mode: "percent"; percent: number } | { mode: "ratio"; a: number; b: number };
 };
 
-export type Spec = CountSpec | AngleSpec | TrackSpec | TempoSpec | SplitSpec;
+/** Hold a button for this many seconds, with no timer showing. */
+export type ClockSpec = { kind: "clock"; seconds: number };
 
-/** A player's answer: a number for most rounds, the gaps between taps (ms) for Tempo. */
+export type Spec = CountSpec | AngleSpec | TrackSpec | TempoSpec | SplitSpec | ClockSpec;
+
+/**
+ * A player's answer: a number for most rounds (ms held, for Clock), the
+ * gaps between taps (ms) for Tempo.
+ */
 export type Answer = number | number[];
 
 type Random = () => number;
@@ -285,6 +336,15 @@ export function splitTarget(spec: SplitSpec): number {
   return spec.ask.mode === "percent" ? spec.ask.percent / 100 : spec.ask.a / (spec.ask.a + spec.ask.b);
 }
 
+/* ---------------- Clock ---------------- */
+
+export const CLOCK_MIN_S = 3;
+export const CLOCK_MAX_S = 12;
+
+export function makeClock(random: Random = Math.random): ClockSpec {
+  return { kind: "clock", seconds: intBetween(random, CLOCK_MIN_S, CLOCK_MAX_S) };
+}
+
 /* ---------------- Making and scoring rounds ---------------- */
 
 export function makeRound(kind: Kind, random: Random = Math.random, last = false): Spec {
@@ -299,6 +359,8 @@ export function makeRound(kind: Kind, random: Random = Math.random, last = false
       return makeTempo(random);
     case "split":
       return makeSplit(random);
+    case "clock":
+      return makeClock(random);
   }
 }
 
@@ -319,6 +381,8 @@ export function cleanAnswer(spec: Spec, value: unknown): Answer | null {
       return round3(Math.max(0, Math.min(TRACK_W, value)));
     case "split":
       return round3(Math.max(0, Math.min(1, value)));
+    case "clock":
+      return Math.round(Math.max(0, Math.min(60_000, value)));
   }
 }
 
@@ -343,10 +407,16 @@ export function answerError(spec: Spec, answer: Answer): number {
     }
     case "split":
       return Math.abs((answer as number) - splitTarget(spec));
+    case "clock":
+      return Math.abs((answer as number) - spec.seconds * 1000) / (spec.seconds * 1000);
   }
 }
 
-/** A round's score out of 100 for an error from answerError. */
+/**
+ * A round's score out of 100 for an error from answerError. Clock is by
+ * percentage too, so being half a second out on 12 seconds costs less
+ * than on 3.
+ */
 export function scoreFromError(kind: Kind, error: number): number {
   return Math.round(100 * Math.max(0, 1 - error / ZERO_SCORE_AT[kind]));
 }

@@ -402,6 +402,61 @@ html.eb-no-scroll body {
   cursor: default;
 }
 
+/* Clock: one big button to press and hold. Nothing on it moves while
+   held, so there's no rhythm to count along to. */
+.eb-hold-area {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.eb-hold-btn {
+  width: 58%;
+  aspect-ratio: 1;
+  border-radius: 999px;
+  border: 6px solid var(--pv-accent-dark);
+  background: var(--pv-accent);
+  color: #ffffff;
+  box-shadow: 0 8px 0 var(--pv-accent-dark);
+  font-family: var(--pv-display);
+  font-size: 30px;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.eb-hold-btn.is-holding {
+  transform: translateY(8px);
+  box-shadow: 0 0 0 var(--pv-accent-dark);
+  background: var(--pv-accent-dark);
+}
+
+.eb-hold-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Stands in for the countdown ring during Clock. */
+.eb-ring-off {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--pv-accent-soft);
+  color: var(--pv-accent);
+  font-family: var(--pv-display);
+  font-size: 20px;
+  font-weight: 800;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .eb-get-ready b,
   .eb-pulse.is-on,

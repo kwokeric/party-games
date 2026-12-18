@@ -115,7 +115,7 @@ export const GAMES: GameInfo[] = [
     id: "eyeball",
     title: "Eyeball",
     description:
-      "Five quick tests of your eye: count the dots, make an angle, track a ball, keep a beat and split a line. Closest wins each round.",
+      "Quick tests of your eye: count the dots, make an angle, track a ball, keep a beat, split a line and hold for exactly 7 seconds. Closest wins each round.",
     path: "/games/eyeball/",
     badge: "1+ Players",
     icon: EYE_ICON,

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ConnectionStatus, CountdownRing, CtaNote, PlayTopbar, PlayView, RoundTrack } from "../../shared/Play";
 import type { GameConnection } from "../../shared/useGameConnection";
 import { AnglePlay } from "./Angle";
+import { ClockPlay } from "./Clock";
 import { CountPlay } from "./Count";
 import { KIND_TITLES, type Answer } from "./rules";
 import { SplitPlay } from "./Split";
@@ -38,10 +39,12 @@ export function PlayingView({ connection, round, players }: Props) {
 
   const answeredCount = players.filter((p) => p.answered).length;
   const play = { locked, setDraft, submit, setNote };
+  // Tempo and Clock send their answer by themselves (the last tap, letting
+  // go of the button), so they have no Lock in button.
+  const sendsItself = spec.kind === "tempo" || spec.kind === "clock";
 
-  // Tempo sends its answer by itself after the last tap, so it has no Lock in button.
   const cta =
-    spec.kind === "tempo" ? (
+    sendsItself ? (
       <CtaNote strong={locked ? "Locked in" : undefined} text={locked ? "Waiting for everyone else…" : (note ?? "")} />
     ) : (
       <>
@@ -57,7 +60,12 @@ export function PlayingView({ connection, round, players }: Props) {
       <PlayTopbar title="Eyeball" subtitle={`Round ${round.roundNumber} of ${round.maxRounds} · ${KIND_TITLES[spec.kind]}`} room={room} />
 
       <section className="play-card eb-status">
-        <CountdownRing connection={connection} endsAt={round.endsAt} durationMs={round.durationMs} />
+        {/* No ticking seconds during Clock: they'd be a timer to hold against. */}
+        {spec.kind === "clock" ? (
+          <span className="eb-ring-off" aria-hidden="true">?</span>
+        ) : (
+          <CountdownRing connection={connection} endsAt={round.endsAt} durationMs={round.durationMs} />
+        )}
         <div className="eb-status-main">
           <div className="eb-status-row">
             <span className="eb-status-text">
@@ -73,7 +81,7 @@ export function PlayingView({ connection, round, players }: Props) {
       </section>
 
       <section className="play-card eb-round">
-        {round.answered && spec.kind !== "tempo" ? (
+        {round.answered && !sendsItself ? (
           <p className="eb-waiting">You've locked in your answer. Waiting for everyone else…</p>
         ) : spec.kind === "count" ? (
           <CountPlay spec={spec} {...play} />
@@ -83,6 +91,8 @@ export function PlayingView({ connection, round, players }: Props) {
           <TrackPlay spec={spec} {...play} />
         ) : spec.kind === "tempo" ? (
           <TempoPlay spec={spec} {...play} />
+        ) : spec.kind === "clock" ? (
+          <ClockPlay spec={spec} {...play} />
         ) : (
           <SplitPlay spec={spec} {...play} />
         )}

@@ -5,21 +5,23 @@ import {
 } from "partyserver";
 import { GameServer } from "../game-server";
 import {
-  KINDS,
+  DEFAULT_SETTINGS,
   ROUND_MS,
   answerError,
   cleanAnswer,
+  cleanSettings,
+  makeOrder,
   makeRound,
   scoreFromError,
-  shuffle,
   type Answer,
   type Kind,
+  type Settings,
   type Spec,
 } from "../../src/games/eyeball/rules";
 
-// Eyeball: five minigames (Count, Angle, Track, Tempo, Split), each played
-// once per game in a random order. Every round ranks players by how close
-// they got, out of 100; the best average after five rounds wins.
+// Eyeball: quick minigames (Count, Angle, Track, Tempo, Split, Clock) in a
+// random order. The host picks which ones and how many rounds. Every round
+// scores players out of 100 for how close they got; best average wins.
 
 type Player = {
   id: string;
@@ -40,13 +42,14 @@ type Phase = "lobby" | "playing" | "reveal" | "final";
 type Result = { id: string; name: string; answer: Answer | null; error: number | null; score: number };
 
 export default class Eyeball extends GameServer<Player> {
-  persistKeys = ["players", "phase", "order", "roundNumber", "spec", "roundEndsAt", "results"];
+  persistKeys = ["players", "phase", "settings", "order", "roundNumber", "spec", "roundEndsAt", "results"];
 
   players = new Map<string, Player>();
   // Maps a live connection id to the stable player id that owns it, so a
   // reconnect can be reattached to the same player.
   connIndex = new Map<string, string>();
   phase: Phase = "lobby";
+  settings: Settings = { ...DEFAULT_SETTINGS, kinds: [...DEFAULT_SETTINGS.kinds] };
   order: Kind[] = [];
   roundNumber = 0;
   spec: Spec | null = null;
@@ -54,7 +57,7 @@ export default class Eyeball extends GameServer<Player> {
   results: Result[] = [];
 
   get maxRounds() {
-    return this.order.length || KINDS.length;
+    return this.order.length || this.settings.rounds;
   }
 
   onConnect(connection: Connection, ctx: ConnectionContext) {
@@ -109,7 +112,7 @@ export default class Eyeball extends GameServer<Player> {
 
   onMessage(connection: Connection, message: WSMessage) {
     if (typeof message !== "string") return;
-    let data: { type?: string; value?: unknown };
+    let data: { type?: string; value?: unknown; settings?: unknown };
     try {
       data = JSON.parse(message);
     } catch {
@@ -119,26 +122,62 @@ export default class Eyeball extends GameServer<Player> {
     if (data.type === "start") this.startGame(connection);
     else if (data.type === "answer") this.submitAnswer(connection, data.value);
     else if (data.type === "ready") this.handleReady(connection);
+    else if (data.type === "settings") this.updateSettings(connection, data.settings);
+    else if (data.type === "back-to-lobby") this.backToLobby(connection);
   }
 
   hasHost(): boolean {
     return [...this.players.values()].some((p) => p.isHost && p.connected);
   }
 
+  // Only the host, and only in the lobby: changing mid-game would muddle
+  // averages already worked out against the old round count.
+  updateSettings(connection: Connection, next: unknown) {
+    const player = this.playerFor(connection);
+    if (!player?.isHost || this.phase !== "lobby") return;
+    this.settings = cleanSettings(next, this.settings);
+    this.broadcastPlayers();
+  }
+
   startGame(connection: Connection) {
     const player = this.playerFor(connection);
     if (!player?.isHost || this.phase !== "lobby") return;
+    if (this.settings.kinds.length === 0) return;
     this.newGame();
   }
 
-  // A fresh game: scores cleared and the five minigames in a new order.
+  // From the final screen, the host takes everyone back to the lobby to
+  // change the settings, instead of a straight rematch.
+  async backToLobby(connection: Connection) {
+    const player = this.playerFor(connection);
+    if (!player?.isHost || this.phase !== "final") return;
+    this.dropAwayPlayers();
+    this.phase = "lobby";
+    this.order = [];
+    this.roundNumber = 0;
+    this.spec = null;
+    this.roundEndsAt = 0;
+    this.results = [];
+    for (const p of this.players.values()) {
+      p.answer = null;
+      p.ready = false;
+      p.totalScore = 0;
+      p.roundScores = [];
+    }
+    await this.ctx.storage.deleteAlarm();
+    this.broadcastPlayers();
+  }
+
+  // A fresh game: scores cleared and the chosen minigames in a new order.
   newGame() {
     for (const p of this.players.values()) {
       p.totalScore = 0;
       p.roundScores = [];
       p.ready = false;
     }
-    this.order = shuffle(KINDS);
+    // A room saved before the host could pick has no settings.
+    const settings = this.settings ?? DEFAULT_SETTINGS;
+    this.order = makeOrder(settings.kinds.length ? settings.kinds : DEFAULT_SETTINGS.kinds, settings.rounds);
     this.roundNumber = 0;
     this.beginRound();
   }
@@ -300,7 +339,7 @@ export default class Eyeball extends GameServer<Player> {
   }
 
   finalMessage() {
-    return JSON.stringify({ type: "final", order: this.order, standings: this.computeStandings() });
+    return JSON.stringify({ type: "final", order: this.order, settings: this.settings, standings: this.computeStandings() });
   }
 
   computeStandings() {
@@ -325,6 +364,7 @@ export default class Eyeball extends GameServer<Player> {
       JSON.stringify({
         type: "players",
         phase: this.phase,
+        settings: this.settings,
         players: [...this.players.values()].map((p) => ({
           id: p.id,
           name: p.name,

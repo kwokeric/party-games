@@ -1,6 +1,7 @@
 import { ConnectionStatus, CtaNote, PlayTopbar, PlayView, RoundTrack } from "../../shared/Play";
 import { ResultRow } from "../../shared/Results";
 import { AngleReveal, angleFormat } from "./Angle";
+import { ClockReveal, clockFormat } from "./Clock";
 import { CountReveal, countFormat } from "./Count";
 import { KIND_TITLES, type Answer, type Spec } from "./rules";
 import { SplitReveal, splitFormat } from "./Split";
@@ -17,12 +18,13 @@ type Props = {
   send: (message: object) => void;
 };
 
-const FORMATS: Record<Spec["kind"], (answer: Answer, error: number) => { value: string; off: string }> = {
+const FORMATS: Record<Spec["kind"], (answer: Answer, error: number, spec: Spec) => { value: string; off: string }> = {
   count: countFormat,
   angle: angleFormat,
   track: trackFormat,
   tempo: tempoFormat,
   split: splitFormat,
+  clock: clockFormat,
 };
 
 export function RevealView({ room, connected, reveal, players, myId, send }: Props) {
@@ -58,6 +60,8 @@ export function RevealView({ room, connected, reveal, players, myId, send }: Pro
           <TrackReveal spec={spec} {...shared} />
         ) : spec.kind === "tempo" ? (
           <TempoReveal spec={spec} {...shared} />
+        ) : spec.kind === "clock" ? (
+          <ClockReveal spec={spec} {...shared} />
         ) : (
           <SplitReveal spec={spec} {...shared} />
         )}
@@ -70,7 +74,7 @@ export function RevealView({ room, connected, reveal, players, myId, send }: Pro
         </div>
         <ol className="play-list">
           {results.map((r, i) => {
-            const shown = r.answer !== null && r.error !== null ? FORMATS[spec.kind](r.answer, r.error) : null;
+            const shown = r.answer !== null && r.error !== null ? FORMATS[spec.kind](r.answer, r.error, spec) : null;
             return (
               <ResultRow
                 key={r.id}

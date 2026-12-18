@@ -1,5 +1,8 @@
 import { PlayTopbar, PlayView } from "../../shared/Play";
 import { Podium, ResultRow } from "../../shared/Results";
+import { NextGameCard } from "../../shared/TournamentSettings";
+import { settingsChips } from "./LobbyView";
+import type { Settings } from "./rules";
 import type { Final, Player, Standing } from "./types";
 
 type Props = {
@@ -7,21 +10,36 @@ type Props = {
   final: Final;
   players: Player[];
   myId: string | null;
+  settings: Settings;
   send: (message: object) => void;
 };
 
-export function FinalView({ room, final, players, myId, send }: Props) {
+export function FinalView({ room, final, players, myId, settings, send }: Props) {
   const { order, standings } = final;
   const winner = standings[0];
   const me = players.find((p) => p.id === myId);
   const indexOf = (id: string) => players.findIndex((p) => p.id === id);
 
+  const playAgain = (
+    <button className="play-btn" type="button" disabled={me?.ready} onClick={() => send({ type: "ready" })}>
+      {me?.ready ? "Waiting…" : "Play again"}
+    </button>
+  );
+
+  // The host also sees the next game's settings, with a way back to the
+  // lobby to change them.
   return (
     <PlayView
+      className={me?.isHost ? "has-tall-cta" : undefined}
       cta={
-        <button className="play-btn" type="button" disabled={me?.ready} onClick={() => send({ type: "ready" })}>
-          {me?.ready ? "Waiting…" : "Play again"}
-        </button>
+        me?.isHost ? (
+          <div className="play-cta-stack">
+            <NextGameCard chips={settingsChips(settings)} onChange={() => send({ type: "back-to-lobby" })} />
+            <div className="play-cta-row">{playAgain}</div>
+          </div>
+        ) : (
+          playAgain
+        )
       }
     >
       <PlayTopbar title="Eyeball" subtitle={`Game over · ${order.length} rounds`} room={room} />

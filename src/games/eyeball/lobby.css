@@ -314,3 +314,91 @@
   background: rgba(255, 255, 255, 0.1);
 }
 
+
+/* --- Game settings ------------------------------------------------------- */
+
+.eb-set-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+}
+
+.eb-set-row + .eb-set-row {
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.eb-set-row.is-kinds {
+  justify-content: flex-start;
+  padding-bottom: 0;
+}
+
+.eb-set-row.is-kinds .eb-set-label {
+  flex: 1;
+}
+
+.eb-set-label {
+  font-family: "Fredoka", system-ui, sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.eb-set-sub {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--ink-faint);
+}
+
+.eb-kinds-count {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(6, 123, 194, 0.1);
+  font-family: "Fredoka", system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--blue);
+}
+
+.eb-kinds-count.is-empty {
+  background: rgba(213, 96, 98, 0.12);
+  color: #b0383a;
+}
+
+.eb-link-btn {
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: "Fredoka", system-ui, sans-serif;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--blue);
+  cursor: pointer;
+}
+
+.eb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.eb-chip {
+  padding: 6px 12px;
+  border: 1.5px solid transparent;
+  border-radius: 999px;
+  background: var(--cream);
+  font-family: "Fredoka", system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.eb-chip.is-selected {
+  border-color: var(--blue);
+  background: rgba(6, 123, 194, 0.1);
+  color: var(--blue);
+}

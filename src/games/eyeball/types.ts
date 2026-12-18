@@ -1,4 +1,4 @@
-import type { Answer, Kind, Spec } from "./rules";
+import type { Answer, Kind, Settings, Spec } from "./rules";
 
 export type Player = {
   id: string;
@@ -27,11 +27,11 @@ export type Reveal = { roundNumber: number; maxRounds: number; spec: Spec; resul
 
 export type Standing = { id: string; name: string; avgScore: number; roundScores: number[] };
 
-export type Final = { order: Kind[]; standings: Standing[] };
+export type Final = { order: Kind[]; settings?: Settings; standings: Standing[] };
 
 export type ServerMessage =
   | { type: "you"; id: string }
-  | { type: "players"; phase: Phase; players: Player[] }
+  | { type: "players"; phase: Phase; settings?: Settings; players: Player[] }
   | ({ type: "round-start" } & Round)
   | ({ type: "reveal" } & Reveal)
   | ({ type: "final" } & Final);
