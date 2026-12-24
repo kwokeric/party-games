@@ -104,10 +104,11 @@ export function SplitPlay({ spec, locked, setDraft, setNote }: PlayProps<SplitSp
 
   return (
     <>
-      <Prompt kicker="Split" title={askTitle(spec)} sub={askSub(spec)} />
+      <Prompt kicker="Split" title={askTitle(spec)} sub={askSub(spec) + (spec.guide ? " The gray mark is halfway." : "")} />
       <Stage>
         <svg className="eb-svg eb-drag" viewBox="0 0 1000 1000" role="img" aria-label="Drag along the line" {...drag}>
           <Line spec={spec} />
+          {spec.guide && <Tick spec={spec} f={0.5} color={SOFT} len={42} width={12} />}
           {mark !== null && <Pointer spec={spec} f={mark} />}
         </svg>
       </Stage>

@@ -402,3 +402,30 @@
   background: rgba(6, 123, 194, 0.1);
   color: var(--blue);
 }
+
+.eb-seg {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--cream);
+}
+
+.eb-seg button {
+  padding: 7px 12px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  font-family: "Fredoka", system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.eb-seg button.is-selected {
+  background: #ffffff;
+  color: var(--blue);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}

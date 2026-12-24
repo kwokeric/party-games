@@ -3,6 +3,7 @@ import {
   BALL_R,
   COUNT_MAX,
   COUNT_MIN,
+  COUNT_NORMAL_MS,
   CLOCK_MAX_S,
   CLOCK_MIN_S,
   DEFAULT_SETTINGS,
@@ -102,7 +103,7 @@ describe("track", () => {
       const spec = makeTrack(seeded(seed));
       const { points, bounces } = simulateTrack(spec);
       expect(bounces).toBe(spec.bounces);
-      expect(spec.bounces).toBeLessThanOrEqual(1);
+      expect(spec.bounces).toBe(1);
       expect(points[points.length - 1].x).toBeCloseTo(spec.landX, 2);
       expect(Math.max(...points.map((p) => p.y))).toBeLessThan(TRACK_H - BALL_R);
     }
@@ -164,14 +165,14 @@ describe("answers", () => {
   it("are rejected when they aren't numbers", () => {
     for (const kind of KINDS) {
       if (kind === "tempo") continue;
-      expect(cleanAnswer(makeRound(kind, seeded(1)), "12")).toBeNull();
-      expect(cleanAnswer(makeRound(kind, seeded(1)), Number.NaN)).toBeNull();
+      expect(cleanAnswer(makeRound(kind, "hardcore", seeded(1)), "12")).toBeNull();
+      expect(cleanAnswer(makeRound(kind, "hardcore", seeded(1)), Number.NaN)).toBeNull();
     }
   });
 
   it("are kept in range", () => {
-    expect(cleanAnswer(makeRound("angle", seeded(1)), -10)).toBe(350);
-    expect(cleanAnswer(makeRound("split", seeded(1)), 1.4)).toBe(1);
+    expect(cleanAnswer(makeRound("angle", "hardcore", seeded(1)), -10)).toBe(350);
+    expect(cleanAnswer(makeRound("split", "hardcore", seeded(1)), 1.4)).toBe(1);
   });
 });
 
@@ -287,5 +288,62 @@ describe("clock", () => {
     expect(cleanAnswer(spec, 7012.6)).toBe(7013);
     expect(cleanAnswer(spec, -5)).toBe(0);
     expect(cleanAnswer(spec, [1, 2])).toBeNull();
+  });
+});
+
+describe("difficulty", () => {
+  const each = (check: (seed: number) => void) => {
+    for (let seed = 1; seed < 60; seed++) check(seed);
+  };
+
+  it("is Normal unless the host picks Hardcore", () => {
+    expect(DEFAULT_SETTINGS.difficulty).toBe("normal");
+    expect(cleanSettings({ difficulty: "hardcore" }, DEFAULT_SETTINGS).difficulty).toBe("hardcore");
+    expect(cleanSettings({ difficulty: "nope" }, DEFAULT_SETTINGS).difficulty).toBe("normal");
+  });
+
+  it("shows Normal's dots for 3 seconds", () => {
+    each((seed) => expect(makeCount(seeded(seed), "normal").flashMs).toBe(COUNT_NORMAL_MS));
+  });
+
+  it("shows most of a Normal throw, which never bounces, even in the last round", () => {
+    each((seed) => {
+      const spec = makeTrack(seeded(seed), true, "normal");
+      expect(spec.showFraction).toBeGreaterThanOrEqual(0.6);
+      expect(spec.showFraction).toBeLessThanOrEqual(0.7);
+      expect(spec.bounces).toBe(0);
+    });
+  });
+
+  it("asks Normal for round splits, never halfway", () => {
+    each((seed) => {
+      const spec = makeSplit(seeded(seed), "normal");
+      expect(spec.guide).toBe(true);
+      expect(splitTarget(spec)).not.toBe(0.5);
+      if (spec.ask.mode === "percent") expect(spec.ask.percent % 10).toBe(0);
+      else expect(Math.max(spec.ask.a, spec.ask.b)).toBeLessThanOrEqual(4);
+    });
+  });
+
+  it("hides Normal's timer well before the target", () => {
+    each((seed) => {
+      const spec = makeClock(seeded(seed), "normal");
+      expect(spec.seconds * 1000 - (spec.showMs ?? 0)).toBeGreaterThanOrEqual(3_000);
+    });
+  });
+
+  it("leaves some Normal taps with no beat to follow", () => {
+    const { guided, taps } = makeTempo(seeded(1), "normal");
+    expect(guided).toBeGreaterThan(0);
+    expect(guided).toBeLessThan(taps);
+  });
+
+  it("gives Hardcore no help", () => {
+    each((seed) => {
+      expect(makeAngle(seeded(seed))).not.toHaveProperty("guides");
+      expect(makeTempo(seeded(seed))).not.toHaveProperty("guided");
+      expect(makeSplit(seeded(seed))).not.toHaveProperty("guide");
+      expect(makeClock(seeded(seed))).not.toHaveProperty("showMs");
+    });
   });
 });

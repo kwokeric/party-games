@@ -12,6 +12,9 @@ const LEAD_MS = 400;
 
 export function TempoPlay({ spec, locked, submit, setNote }: PlayProps<TempoSpec>) {
   const beat = beatMs(spec.bpm);
+  // On Normal the beat plays on under the first few taps.
+  const guided = spec.guided ?? 0;
+  const played = spec.beats + guided;
   const [step, setStep] = useState<Step>(locked ? "done" : "idle");
   const [lit, setLit] = useState(0);
   const [taps, setTaps] = useState<number[]>([]);
@@ -40,11 +43,11 @@ export function TempoPlay({ spec, locked, submit, setNote }: PlayProps<TempoSpec
       const ctx = new AudioContext();
       audio.current = ctx;
       const t0 = ctx.currentTime + LEAD_MS / 1000;
-      for (let i = 0; i < spec.beats; i++) click(ctx, t0 + (i * beat) / 1000, i === 0);
+      for (let i = 0; i < played; i++) click(ctx, t0 + (i * beat) / 1000, i === 0);
     } catch {
       // No sound on this phone: the flashes still keep time.
     }
-    for (let i = 0; i < spec.beats; i++) {
+    for (let i = 0; i < played; i++) {
       timers.current.push(window.setTimeout(() => setLit(i + 1), LEAD_MS + i * beat));
     }
     // Tapping opens half a beat after the last one, so the first tap lands on beat 9.
@@ -64,7 +67,7 @@ export function TempoPlay({ spec, locked, submit, setNote }: PlayProps<TempoSpec
   if (step === "idle" || step === "listen") {
     return (
       <>
-        <Prompt kicker="Tempo" title="Feel the beat" sub={`${spec.beats} beats with a click and a flash. Then it goes quiet and you keep tapping at the same speed.`} />
+        <Prompt kicker="Tempo" title="Feel the beat" sub={`${spec.beats} beats with a click and a flash. ${guided ? `Tap along for ${guided} more, then keep going on your own.` : "Then it goes quiet and you keep tapping at the same speed."}`} />
         <Stage>
           {step === "idle" ? (
             <div className="eb-center">
@@ -87,12 +90,14 @@ export function TempoPlay({ spec, locked, submit, setNote }: PlayProps<TempoSpec
 
   return (
     <>
-      <Prompt kicker="Tempo" title={step === "done" ? "Got it" : "Keep the beat going"} sub={step === "done" ? "Waiting for everyone else…" : `No sound now. Tap ${spec.taps} times at the same speed.`} />
+      <Prompt kicker="Tempo" title={step === "done" ? "Got it" : "Keep the beat going"} sub={step === "done" ? "Waiting for everyone else…" : guided ? `Tap ${spec.taps} times. The beat helps with the first ${guided}.` : `No sound now. Tap ${spec.taps} times at the same speed.`} />
       <Stage dark>
         <div className="eb-center eb-tap-area">
           <button type="button" className="eb-tap-btn" disabled={step !== "tap"} onPointerDown={tap}>
             {step === "done" ? "Done" : "Tap"}
           </button>
+          {/* The flash for the guided taps: its own dot, so the button never redraws under a finger. */}
+          {guided > 0 && <span key={lit} className={"eb-cue" + (step === "tap" && lit > spec.beats ? " is-on" : "")} aria-hidden="true" />}
           <Beats count={spec.taps} on={taps.length} dark />
         </div>
       </Stage>

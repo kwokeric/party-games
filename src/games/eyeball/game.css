@@ -402,8 +402,31 @@ html.eb-no-scroll body {
   cursor: default;
 }
 
+/* Normal's flash for the taps the beat still plays under. */
+.eb-cue {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: #3a3631;
+}
+
+.eb-cue.is-on {
+  background: var(--pv-accent);
+  animation: eb-cue 0.35s ease-out forwards;
+}
+
+@keyframes eb-cue {
+  from {
+    transform: scale(1.5);
+  }
+  to {
+    background: #3a3631;
+  }
+}
+
 /* Clock: one big button to press and hold. Nothing on it moves while
-   held, so there's no rhythm to count along to. */
+   held (past Normal's opening timer), so there's no rhythm to count along
+   to. */
 .eb-hold-area {
   touch-action: none;
   user-select: none;

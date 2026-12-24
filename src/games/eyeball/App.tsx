@@ -29,7 +29,8 @@ export function App() {
         break;
       case "players":
         setPlayers(message.players);
-        if (message.settings) settingsFromServer(message.settings);
+        // A room from before a setting existed is missing it.
+        if (message.settings) settingsFromServer({ ...DEFAULT_SETTINGS, ...message.settings });
         if (message.phase === "lobby") {
           shownRound.current = null;
           setView("lobby");

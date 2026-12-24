@@ -20,7 +20,7 @@ import {
 } from "../../src/games/eyeball/rules";
 
 // Eyeball: quick minigames (Count, Angle, Track, Tempo, Split, Clock) in a
-// random order. The host picks which ones and how many rounds. Every round
+// random order. The host picks which ones, how many rounds and how hard. Every round
 // scores players out of 100 for how close they got; best average wins.
 
 type Player = {
@@ -185,8 +185,10 @@ export default class Eyeball extends GameServer<Player> {
   async beginRound() {
     this.roundNumber += 1;
     const kind = this.order[this.roundNumber - 1];
-    // Track saves its wildest throw (two bounces) for the last round.
-    this.spec = makeRound(kind, Math.random, this.roundNumber === this.maxRounds);
+    // A room saved before there were difficulties has none.
+    const difficulty = this.settings?.difficulty ?? DEFAULT_SETTINGS.difficulty;
+    // Hardcore Track saves its wildest throw (two bounces) for the last round.
+    this.spec = makeRound(kind, difficulty, Math.random, this.roundNumber === this.maxRounds);
     this.phase = "playing";
     this.results = [];
     this.roundEndsAt = Date.now() + ROUND_MS[kind];

@@ -1,5 +1,5 @@
 import { Lobby } from "../../shared/Lobby";
-import { KINDS, KIND_TITLES, MAX_ROUNDS, MIN_ROUNDS, type Kind, type Settings } from "./rules";
+import { DIFFICULTIES, DIFFICULTY_TITLES, KINDS, KIND_TITLES, MAX_ROUNDS, MIN_ROUNDS, type Kind, type Settings } from "./rules";
 import type { Player } from "./types";
 
 type Props = {
@@ -75,7 +75,7 @@ export function LobbyView({ room, players, myId, settings, send, changeSettings 
 }
 
 function SettingsPanel({ settings, changeSettings }: Pick<Props, "settings" | "changeSettings">) {
-  const { kinds, rounds } = settings;
+  const { kinds, rounds, difficulty } = settings;
   const allOn = kinds.length === KINDS.length;
   const setRounds = (n: number) => changeSettings({ ...settings, rounds: Math.min(MAX_ROUNDS, Math.max(MIN_ROUNDS, n)) });
   // Kept in the lobby's order, as the server keeps them.
@@ -92,6 +92,25 @@ function SettingsPanel({ settings, changeSettings }: Pick<Props, "settings" | "c
   return (
     <div id="lobby-settings-panel" className="lobby-panel">
       <h3>Game settings</h3>
+      <div className="eb-set-row">
+        <div>
+          <div className="eb-set-label">Difficulty</div>
+          <div className="eb-set-sub">{difficulty === "normal" ? "More to go on in every minigame" : "Quick flashes and no help"}</div>
+        </div>
+        <div className="eb-seg" role="group" aria-label="Difficulty">
+          {DIFFICULTIES.map((d) => (
+            <button
+              key={d}
+              type="button"
+              className={d === difficulty ? "is-selected" : undefined}
+              aria-pressed={d === difficulty}
+              onClick={() => changeSettings({ ...settings, difficulty: d })}
+            >
+              {DIFFICULTY_TITLES[d]}
+            </button>
+          ))}
+        </div>
+      </div>
       <div className="eb-set-row">
         <div>
           <div className="eb-set-label">Rounds</div>
@@ -134,8 +153,8 @@ function SettingsPanel({ settings, changeSettings }: Pick<Props, "settings" | "c
 }
 
 /** The settings in a few words, for the guests' summary and the Next game card. */
-export function settingsChips({ kinds, rounds }: Settings): string[] {
+export function settingsChips({ kinds, rounds, difficulty }: Settings): string[] {
   const which =
     kinds.length === KINDS.length ? "All minigames" : kinds.length === 0 ? "No minigames" : kinds.map((k) => KIND_TITLES[k]).join(", ");
-  return [`${rounds} round${rounds === 1 ? "" : "s"}`, which];
+  return [DIFFICULTY_TITLES[difficulty], `${rounds} round${rounds === 1 ? "" : "s"}`, which];
 }

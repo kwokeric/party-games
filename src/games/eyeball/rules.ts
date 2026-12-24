@@ -44,23 +44,37 @@ export const ROUND_MS: Record<Kind, number> = {
 
 /* ---------------- Settings ---------------- */
 
-/** The host's choices: which minigames to play, and how many rounds. */
-export type Settings = { kinds: Kind[]; rounds: number };
+/**
+ * Hardcore gives no help. Normal gives each minigame one helping hand:
+ * dots that stay longer, guide lines, clicks to tap along to. The help is
+ * part of the round's spec, and scoring is the same for both.
+ */
+export type Difficulty = "normal" | "hardcore";
+
+export const DIFFICULTIES: Difficulty[] = ["normal", "hardcore"];
+
+export const DIFFICULTY_TITLES: Record<Difficulty, string> = { normal: "Normal", hardcore: "Hardcore" };
+
+/** The host's choices: which minigames to play, how many rounds and how hard. */
+export type Settings = { kinds: Kind[]; rounds: number; difficulty: Difficulty };
 
 export const MIN_ROUNDS = 1;
 export const MAX_ROUNDS = 12;
 
-export const DEFAULT_SETTINGS: Settings = { kinds: [...KINDS], rounds: KINDS.length };
+export const DEFAULT_SETTINGS: Settings = { kinds: [...KINDS], rounds: KINDS.length, difficulty: "normal" };
 
 /** Tidies settings from a page: known minigames only, in KINDS order, and rounds in range. */
 export function cleanSettings(next: unknown, current: Settings): Settings {
-  const out = { kinds: [...current.kinds], rounds: current.rounds };
+  // A room saved before there were difficulties has none.
+  const out: Settings = { kinds: [...current.kinds], rounds: current.rounds, difficulty: current.difficulty ?? DEFAULT_SETTINGS.difficulty };
   if (!next || typeof next !== "object") return out;
-  const { kinds, rounds } = next as Partial<Record<keyof Settings, unknown>>;
+  const { kinds, rounds, difficulty } = next as Partial<Record<keyof Settings, unknown>>;
   if (Array.isArray(kinds)) out.kinds = KINDS.filter((k) => kinds.includes(k));
   if (typeof rounds === "number" && Number.isFinite(rounds)) {
     out.rounds = Math.min(MAX_ROUNDS, Math.max(MIN_ROUNDS, Math.round(rounds)));
   }
+  const known = DIFFICULTIES.find((d) => d === difficulty);
+  if (known) out.difficulty = known;
   return out;
 }
 
@@ -94,9 +108,9 @@ export type CountSpec = { kind: "count"; dots: Point[]; flashMs: number };
 
 /**
  * An angle in degrees (0 to 359) to make, opening counterclockwise from a
- * flat line pointing right.
+ * flat line pointing right. With guides, the quarter turns are drawn in.
  */
-export type AngleSpec = { kind: "angle"; target: number };
+export type AngleSpec = { kind: "angle"; target: number; guides?: boolean };
 
 /**
  * A ball thrown in a room TRACK_W wide and TRACK_H tall, with walls on
@@ -116,19 +130,20 @@ export type TrackSpec = {
   flightMs: number;
 };
 
-/** 8 beats to listen to, then 4 taps to keep going. */
-export type TempoSpec = { kind: "tempo"; bpm: number; beats: number; taps: number };
+/** 8 beats to listen to, then 4 taps to keep going. The beat plays on for the first `guided` taps. */
+export type TempoSpec = { kind: "tempo"; bpm: number; beats: number; taps: number; guided?: number };
 
-/** A line from start to end, in a 1 × 1 box, to split at target (0 to 1 from start). */
+/** A line from start to end, in a 1 × 1 box, to split at target (0 to 1 from start). With a guide, halfway is marked. */
 export type SplitSpec = {
   kind: "split";
   start: Point;
   end: Point;
   ask: { mode: "percent"; percent: number } | { mode: "ratio"; a: number; b: number };
+  guide?: boolean;
 };
 
-/** Hold a button for this many seconds, with no timer showing. */
-export type ClockSpec = { kind: "clock"; seconds: number };
+/** Hold a button for this many seconds. A timer shows for the first showMs, if there is one. */
+export type ClockSpec = { kind: "clock"; seconds: number; showMs?: number };
 
 export type Spec = CountSpec | AngleSpec | TrackSpec | TempoSpec | SplitSpec | ClockSpec;
 
@@ -156,10 +171,12 @@ export function shuffle<T>(items: T[], random: Random = Math.random): T[] {
 
 export const COUNT_MIN = 12;
 export const COUNT_MAX = 160;
+/** How long Normal shows the dots, however many there are. */
+export const COUNT_NORMAL_MS = 3_000;
 const DOT_MARGIN = 0.04;
 const DOT_GAP = 0.028;
 
-export function makeCount(random: Random = Math.random): CountSpec {
+export function makeCount(random: Random = Math.random, difficulty: Difficulty = "hardcore"): CountSpec {
   // Spread evenly in log space, so a round of 15 is as likely as one of 150.
   const n = Math.round(Math.exp(between(random, Math.log(COUNT_MIN), Math.log(COUNT_MAX))));
   // A few uneven clumps plus some strays: much harder to judge than a neat spread.
@@ -189,18 +206,18 @@ export function makeCount(random: Random = Math.random): CountSpec {
     if (dots.some(([dx, dy]) => Math.hypot(dx - x, dy - y) < DOT_GAP)) continue;
     dots.push([round3(x), round3(y)]);
   }
-  return { kind: "count", dots, flashMs: 650 + Math.min(dots.length, 150) * 4 };
+  return { kind: "count", dots, flashMs: difficulty === "normal" ? COUNT_NORMAL_MS : 650 + Math.min(dots.length, 150) * 4 };
 }
 
 /* ---------------- Angle ---------------- */
 
-export function makeAngle(random: Random = Math.random): AngleSpec {
+export function makeAngle(random: Random = Math.random, difficulty: Difficulty = "hardcore"): AngleSpec {
   let target = 0;
   // Anywhere round the circle, but not on or right next to a quarter turn
   // (0, 90, 180, 270), which everyone knows by eye.
   do target = intBetween(random, 1, 359);
   while (target % 90 < 6 || target % 90 > 84);
-  return { kind: "angle", target };
+  return difficulty === "normal" ? { kind: "angle", target, guides: true } : { kind: "angle", target };
 }
 
 /** How far apart two directions are, in degrees (0 to 180). */
@@ -250,9 +267,14 @@ export function simulateTrack(spec: Pick<TrackSpec, "x0" | "y0" | "vx" | "vy">):
   return { points, bounces };
 }
 
-/** Bounces off the walls: none, one, or two when it's the game's last round. */
-export function makeTrack(random: Random = Math.random, last = false): TrackSpec {
-  const wanted = last ? 2 : random() < 0.4 ? 0 : 1;
+/**
+ * Hardcore bounces off a wall once, or twice when it's the game's last
+ * round. Normal never touches a wall, and shows about twice as much of the
+ * flight.
+ */
+export function makeTrack(random: Random = Math.random, last = false, difficulty: Difficulty = "hardcore"): TrackSpec {
+  const normal = difficulty === "normal";
+  const wanted = normal ? 0 : last ? 2 : 1;
   for (let attempt = 0; ; attempt++) {
     const throwSpec = {
       x0: round3(between(random, 0.08, 0.16)),
@@ -265,12 +287,12 @@ export function makeTrack(random: Random = Math.random, last = false): TrackSpec
     const top = Math.max(...points.map((p) => p.y));
     const fits = top < TRACK_H - BALL_R && end.x > 0.1 && end.x < 0.9 && end.t > 0.9 && end.t < 3.2;
     // Give up on the exact bounce count only if the dice really won't play along.
-    if ((fits && bounces === wanted) || (fits && attempt > 5_000)) {
+    if (fits && (bounces === wanted || attempt > 5_000)) {
       return {
         kind: "track",
         ...throwSpec,
         bounces,
-        showFraction: round3(between(random, 0.28, 0.38)),
+        showFraction: round3(normal ? between(random, 0.6, 0.7) : between(random, 0.28, 0.38)),
         landX: round3(end.x),
         flightMs: Math.round(end.t * 1000),
       };
@@ -286,8 +308,10 @@ export const TRACK_METERS = 5;
 /** Odd tempos, so nobody can lean on a song they know. */
 export const TEMPOS = [73, 79, 86, 94, 103, 109, 118, 127, 134];
 
-export function makeTempo(random: Random = Math.random): TempoSpec {
-  return { kind: "tempo", bpm: TEMPOS[Math.floor(random() * TEMPOS.length)], beats: 8, taps: 4 };
+export function makeTempo(random: Random = Math.random, difficulty: Difficulty = "hardcore"): TempoSpec {
+  const bpm = TEMPOS[Math.floor(random() * TEMPOS.length)];
+  const spec: TempoSpec = { kind: "tempo", bpm, beats: 8, taps: 4 };
+  return difficulty === "normal" ? { ...spec, guided: 2 } : spec;
 }
 
 export const beatMs = (bpm: number) => 60_000 / bpm;
@@ -302,7 +326,7 @@ export function tappedBpm(gaps: number[]): number {
 
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 
-export function makeSplit(random: Random = Math.random): SplitSpec {
+export function makeSplit(random: Random = Math.random, difficulty: Difficulty = "hardcore"): SplitSpec {
   // Any direction: up-and-down and slanted lines are harder than flat ones.
   const theta = random() * Math.PI;
   // At most 0.82 long, so even a flat line fits inside the 0.06 margins.
@@ -315,16 +339,25 @@ export function makeSplit(random: Random = Math.random): SplitSpec {
     ? [[round3(cx - dx), round3(cy - dy)], [round3(cx + dx), round3(cy + dy)]]
     : [[round3(cx + dx), round3(cy + dy)], [round3(cx - dx), round3(cy - dy)]];
 
+  const normal = difficulty === "normal";
+  const guide = normal ? { guide: true } : {};
+
   // Sometimes a ratio instead of a percentage, for variety.
   if (random() < 0.3) {
     let a = 1, b = 1;
     do {
-      a = intBetween(random, 1, 7);
-      b = intBetween(random, 1, 7);
+      a = intBetween(random, 1, normal ? 4 : 7);
+      b = intBetween(random, 1, normal ? 4 : 7);
     } while (a === b || gcd(a, b) !== 1);
-    return { kind: "split", start, end, ask: { mode: "ratio", a, b } };
+    return { kind: "split", start, end, ask: { mode: "ratio", a, b }, ...guide };
   }
   let percent = 50;
+  if (normal) {
+    // Round numbers, but not the halfway mark itself.
+    do percent = 10 * intBetween(random, 1, 9);
+    while (percent === 50);
+    return { kind: "split", start, end, ask: { mode: "percent", percent }, ...guide };
+  }
   // Awkward numbers only: 37% is a skill test, 50% is a gimme.
   do percent = intBetween(random, 8, 92);
   while (percent % 5 === 0);
@@ -341,26 +374,34 @@ export function splitTarget(spec: SplitSpec): number {
 export const CLOCK_MIN_S = 3;
 export const CLOCK_MAX_S = 12;
 
-export function makeClock(random: Random = Math.random): ClockSpec {
+/** Normal's timer shows this long, so it's always gone well before the end. */
+export const CLOCK_SHOW_MS = 2_000;
+const CLOCK_NORMAL_MIN_S = 5;
+const CLOCK_NORMAL_MAX_S = 9;
+
+export function makeClock(random: Random = Math.random, difficulty: Difficulty = "hardcore"): ClockSpec {
+  if (difficulty === "normal") {
+    return { kind: "clock", seconds: intBetween(random, CLOCK_NORMAL_MIN_S, CLOCK_NORMAL_MAX_S), showMs: CLOCK_SHOW_MS };
+  }
   return { kind: "clock", seconds: intBetween(random, CLOCK_MIN_S, CLOCK_MAX_S) };
 }
 
 /* ---------------- Making and scoring rounds ---------------- */
 
-export function makeRound(kind: Kind, random: Random = Math.random, last = false): Spec {
+export function makeRound(kind: Kind, difficulty: Difficulty, random: Random = Math.random, last = false): Spec {
   switch (kind) {
     case "count":
-      return makeCount(random);
+      return makeCount(random, difficulty);
     case "angle":
-      return makeAngle(random);
+      return makeAngle(random, difficulty);
     case "track":
-      return makeTrack(random, last);
+      return makeTrack(random, last, difficulty);
     case "tempo":
-      return makeTempo(random);
+      return makeTempo(random, difficulty);
     case "split":
-      return makeSplit(random);
+      return makeSplit(random, difficulty);
     case "clock":
-      return makeClock(random);
+      return makeClock(random, difficulty);
   }
 }
 

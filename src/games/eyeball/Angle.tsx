@@ -34,6 +34,7 @@ export function AnglePlay({ spec, locked, setDraft, setNote }: PlayProps<AngleSp
       <Prompt kicker="Angle" title={`Make ${spec.target}°`} sub="Drag anywhere to swing the blue arm counterclockwise from the gray line." />
       <Stage>
         <svg className="eb-svg eb-drag" viewBox="0 0 1000 1000" role="img" aria-label={`Drag to make ${spec.target} degrees`} {...drag}>
+          {spec.guides && <QuarterTurns />}
           <Arm deg={0} color={SOFT} width={22} />
           {/* No arm until the first drag, so it doesn't hide the gray line. */}
           {open !== null && (
@@ -48,6 +49,18 @@ export function AnglePlay({ spec, locked, setDraft, setNote }: PlayProps<AngleSp
         </svg>
       </Stage>
     </>
+  );
+}
+
+// Normal's help: where 90, 180 and 270 degrees are.
+function QuarterTurns() {
+  return (
+    <g stroke="#dedad1" strokeWidth="8" strokeDasharray="4 22" strokeLinecap="round">
+      {[90, 180, 270].map((deg) => {
+        const [x, y] = polar(C, C, deg, ARM);
+        return <line key={deg} x1={C} y1={C} x2={x} y2={y} />;
+      })}
+    </g>
   );
 }
 

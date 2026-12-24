@@ -14,6 +14,24 @@ export function ClockPlay({ spec, locked, submit, setNote }: PlayProps<ClockSpec
   const [step, setStep] = useState<Step>(locked ? "done" : "idle");
   const [slip, setSlip] = useState<string | null>(null);
   const pressedAt = useRef<number | null>(null);
+  // Normal's help: the time held so far, until showMs. Null once it's hidden.
+  const showMs = spec.showMs ?? 0;
+  const [shown, setShown] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (step !== "holding" || !showMs) return;
+    const tick = () => {
+      const held = performance.now() - (pressedAt.current ?? performance.now());
+      setShown(held < showMs ? Math.max(0, held) : null);
+      if (held >= showMs) window.clearInterval(timer);
+    };
+    const timer = window.setInterval(tick, 50);
+    tick();
+    return () => {
+      window.clearInterval(timer);
+      setShown(null);
+    };
+  }, [step, showMs]);
 
   useEffect(() => {
     if (step === "idle") setNote(slip ?? "Press and hold when you're ready");
@@ -56,7 +74,7 @@ export function ClockPlay({ spec, locked, submit, setNote }: PlayProps<ClockSpec
       <Prompt
         kicker="Clock"
         title={step === "done" ? "Got it" : `Hold for ${spec.seconds} seconds`}
-        sub={step === "done" ? "Waiting for everyone else…" : "No timer. Let go when you think the time is up. One try."}
+        sub={step === "done" ? "Waiting for everyone else…" : (showMs ? `The timer hides after ${showMs / 1000} seconds. Keep counting, then let go. One try.` : "No timer. Let go when you think the time is up. One try.")}
       />
       <Stage>
         <div className="eb-center eb-hold-area" onContextMenu={(e) => e.preventDefault()}>
@@ -68,7 +86,7 @@ export function ClockPlay({ spec, locked, submit, setNote }: PlayProps<ClockSpec
             onPointerUp={release}
             onPointerCancel={cancel}
           >
-            {step === "holding" ? "Holding…" : step === "done" ? "Done" : "Hold"}
+            {step === "holding" ? (shown === null ? "Holding…" : (shown / 1000).toFixed(1)) : step === "done" ? "Done" : "Hold"}
           </button>
         </div>
       </Stage>
