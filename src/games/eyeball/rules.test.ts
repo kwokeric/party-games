@@ -8,6 +8,8 @@ import {
   CLOCK_MIN_S,
   DEFAULT_SETTINGS,
   KINDS,
+  LAUNCH_MAX,
+  LAUNCH_MIN,
   MAX_ROUNDS,
   TRACK_H,
   angleDiff,
@@ -111,6 +113,18 @@ describe("track", () => {
 
   it("bounces twice in the game's last round", () => {
     for (let seed = 1; seed < 10; seed++) expect(makeTrack(seeded(seed), true).bounces).toBe(2);
+  });
+
+  it("throws from low, middle and high about equally often", () => {
+    for (const difficulty of ["normal", "hardcore"] as const) {
+      const random = seeded(11);
+      const thirds = [0, 0, 0];
+      for (let i = 0; i < 300; i++) {
+        const { y0 } = makeTrack(random, i % 6 === 0, difficulty);
+        thirds[Math.min(2, Math.floor((3 * (y0 - LAUNCH_MIN)) / (LAUNCH_MAX - LAUNCH_MIN)))]++;
+      }
+      for (const n of thirds) expect(n).toBeGreaterThan(70);
+    }
   });
 
   it("replays exactly the same every time", () => {

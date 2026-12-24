@@ -1,5 +1,5 @@
 import { useEffect, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
-import type { Answer } from "./rules";
+import type { Answer, Point } from "./rules";
 
 // Pieces every minigame shares: the prompt above the stage, the square
 // stage itself, the "get ready" countdown and dragging inside an SVG.
@@ -34,6 +34,21 @@ export function Prompt({ kicker, title, sub }: { kicker: string; title: ReactNod
 /** The square stage a round is drawn on. Dark for Tempo's tapping. */
 export function Stage({ children, dark, className }: { children: ReactNode; dark?: boolean; className?: string }) {
   return <div className={"eb-stage" + (dark ? " is-dark" : "") + (className ? ` ${className}` : "")}>{children}</div>;
+}
+
+/** Half the width of a Badge. */
+export const BADGE_R = 32;
+
+/** A player's color and initial, marking their answer on a results drawing. */
+export function Badge({ at: [x, y], color, name }: { at: Point; color: string; name: string }) {
+  return (
+    <g>
+      <circle cx={x} cy={y} r={BADGE_R} fill={color} stroke="#ffffff" strokeWidth="5" />
+      <text x={x} y={y + 12} textAnchor="middle" className="eb-pin-label">
+        {name.charAt(0).toUpperCase()}
+      </text>
+    </g>
+  );
 }
 
 /**

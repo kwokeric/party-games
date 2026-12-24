@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { avatarColor } from "../../shared/Avatar";
-import { BALL_R, GET_READY_MS, TRACK_H, TRACK_METERS, simulateTrack, type Answer, type TrackPoint, type TrackSpec } from "./rules";
-import { ACCENT, GetReady, INK, Prompt, Stage, dragHandlers, useSteps, type PlayProps } from "./parts";
+import { BALL_R, GET_READY_MS, TRACK_H, TRACK_METERS, simulateTrack, type Answer, type Point, type TrackPoint, type TrackSpec } from "./rules";
+import { spread } from "./layout";
+import { ACCENT, Badge, GetReady, INK, Prompt, Stage, dragHandlers, useSteps, type PlayProps } from "./parts";
 import type { Result } from "./types";
 
 // The room in SVG units: 1000 wide, the floor at FLOOR, a strip below it
@@ -37,16 +38,9 @@ function Trail({ points, every }: { points: TrackPoint[]; every: number }) {
   );
 }
 
-function Pin({ x, color, label }: { x: number; color: string; label: string }) {
+function Pin({ x, color }: { x: number; color: string }) {
   const px = sx(x);
-  return (
-    <g>
-      <path d={`M ${px} ${FLOOR - 4} l -26 -50 a 30 30 0 1 1 52 0 z`} fill={color} stroke="#ffffff" strokeWidth="4" />
-      <text x={px} y={FLOOR - 64} textAnchor="middle" className="eb-pin-label">
-        {label}
-      </text>
-    </g>
-  );
+  return <path d={`M ${px} ${FLOOR - 4} l -26 -50 a 30 30 0 1 1 52 0 z`} fill={color} stroke="#ffffff" strokeWidth="4" />;
 }
 
 export function TrackPlay({ spec, locked, setDraft, setNote }: PlayProps<TrackSpec>) {
@@ -105,7 +99,7 @@ export function TrackPlay({ spec, locked, setDraft, setNote }: PlayProps<TrackSp
           <line x1="30" y1={FLOOR + 45} x2="970" y2={FLOOR + 45} stroke={ACCENT} strokeWidth="6" strokeDasharray="2 22" strokeLinecap="round" />
           {pin !== null && (
             <>
-              <Pin x={pin} color={ACCENT} label="" />
+              <Pin x={pin} color={ACCENT} />
               <circle cx={sx(pin)} cy={FLOOR + 45} r="30" fill="#ffffff" stroke={ACCENT} strokeWidth="10" />
             </>
           )}
@@ -115,17 +109,34 @@ export function TrackPlay({ spec, locked, setDraft, setNote }: PlayProps<TrackSp
   );
 }
 
+// How far apart badges sit along the floor, and their two rows' heights
+// above it. Neighbors take turns between the rows, so a crowd still fits.
+const BADGE_GAP = 42;
+const BADGE_ROWS = [90, 170];
+
 export function TrackReveal({ spec, results, indexOf }: { spec: TrackSpec; results: Result[]; indexOf: (id: string) => number }) {
   const path = useMemo(() => simulateTrack(spec).points, [spec]);
+  const answers = results
+    .flatMap((r) => (typeof r.answer === "number" ? [{ id: r.id, name: r.name, x: sx(r.answer) }] : []))
+    .sort((a, b) => a.x - b.x);
+  const badgeX = spread(answers.map((a) => a.x), BADGE_GAP, 50, 950);
+  const pins = answers.map((a, i) => ({
+    ...a,
+    badge: [badgeX[i], FLOOR - BADGE_ROWS[i % BADGE_ROWS.length]] as Point,
+    color: avatarColor(indexOf(a.id)),
+  }));
   return (
     <>
       <Prompt kicker="Track" title="Here's where it landed" />
       <Stage className="is-wide">
         <Room spec={spec} label="Where the ball landed, and everyone's pins">
           <Trail points={path} every={25} />
-          {results.map((r) =>
-            typeof r.answer === "number" ? <Pin key={r.id} x={r.answer} color={avatarColor(indexOf(r.id))} label={r.name.charAt(0)} /> : null
-          )}
+          {pins.map(({ id, x, badge, color }) => (
+            <line key={id} x1={x} y1={FLOOR - 4} x2={badge[0]} y2={badge[1]} stroke={color} strokeWidth="8" strokeLinecap="round" />
+          ))}
+          {pins.map(({ id, name, badge, color }) => (
+            <Badge key={id} at={badge} color={color} name={name} />
+          ))}
           <line x1={sx(spec.landX)} y1={FLOOR - 6} x2={sx(spec.landX)} y2={FLOOR + 40} stroke={INK} strokeWidth="12" strokeLinecap="round" />
           <text x={sx(spec.landX)} y={FLOOR + 80} textAnchor="middle" className="eb-svg-label is-small">
             landed

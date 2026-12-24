@@ -232,6 +232,9 @@ export const TRACK_W = 1;
 export const TRACK_H = 0.72;
 export const BALL_R = 0.024;
 export const GRAVITY = 2;
+/** How high the ball is thrown from, up from the floor. */
+export const LAUNCH_MIN = 0.08;
+export const LAUNCH_MAX = 0.5;
 const SIM_DT = 1 / 600;
 
 export type TrackPoint = { t: number; x: number; y: number };
@@ -275,12 +278,15 @@ export function simulateTrack(spec: Pick<TrackSpec, "x0" | "y0" | "vx" | "vy">):
 export function makeTrack(random: Random = Math.random, last = false, difficulty: Difficulty = "hardcore"): TrackSpec {
   const normal = difficulty === "normal";
   const wanted = normal ? 0 : last ? 2 : 1;
+  // Picked before the throw, not with it: more low throws than high ones
+  // fit under the ceiling, so retrying the height would favor low ones.
+  const y0 = round3(between(random, LAUNCH_MIN, LAUNCH_MAX));
   for (let attempt = 0; ; attempt++) {
     const throwSpec = {
       x0: round3(between(random, 0.08, 0.16)),
-      y0: round3(between(random, 0.12, 0.3)),
+      y0,
       vx: round3(between(random, 0.35, 1.9)),
-      vy: round3(between(random, 0.5, 1.25)),
+      vy: round3(between(random, 0.3, 1.25)),
     };
     const { points, bounces } = simulateTrack(throwSpec);
     const end = points[points.length - 1];

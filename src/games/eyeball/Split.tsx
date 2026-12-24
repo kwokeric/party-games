@@ -1,35 +1,17 @@
 import { useEffect, useState } from "react";
 import { avatarColor } from "../../shared/Avatar";
-import { splitTarget, type Answer, type SplitSpec } from "./rules";
-import { ACCENT, INK, Prompt, SOFT, Stage, dragHandlers, type PlayProps } from "./parts";
+import { spread, type Obstacle } from "./layout";
+import { splitTarget, type Answer, type Point, type SplitSpec } from "./rules";
+import { at, axes, startSpot } from "./splitLayout";
+import { ACCENT, BADGE_R, Badge, INK, Prompt, SOFT, Stage, dragHandlers, type PlayProps } from "./parts";
 import type { Result } from "./types";
 
-const at = (spec: SplitSpec, f: number): [number, number] => [
-  (spec.start[0] + (spec.end[0] - spec.start[0]) * f) * 1000,
-  (spec.start[1] + (spec.end[1] - spec.start[1]) * f) * 1000,
-];
-
-/** The line's direction (u) and, across it, the side with more room (n). */
-function axes(spec: SplitSpec) {
-  const dx = spec.end[0] - spec.start[0];
-  const dy = spec.end[1] - spec.start[1];
-  const len = Math.hypot(dx, dy);
-  const u: [number, number] = [dx / len, dy / len];
-  let n: [number, number] = [-u[1], u[0]];
-  // Turn n toward the middle of the stage, so the arrow never runs off it.
-  const mx = (spec.start[0] + spec.end[0]) / 2;
-  const my = (spec.start[1] + spec.end[1]) / 2;
-  if (n[0] * (0.5 - mx) + n[1] * (0.5 - my) < 0) n = [-n[0], -n[1]];
-  return { u, n };
-}
-
-const clamp = (v: number) => Math.min(930, Math.max(70, v));
-
 /** The line from a blue Start dot to an arrowhead at the end. */
-function Line({ spec, faded }: { spec: SplitSpec; faded?: boolean }) {
+function Line({ spec, faded, avoid }: { spec: SplitSpec; faded?: boolean; avoid?: Obstacle[] }) {
   const { u, n } = axes(spec);
   const [x1, y1] = at(spec, 0);
   const [x2, y2] = at(spec, 1);
+  const [labelX, labelY] = startSpot(spec, avoid);
   const color = faded ? SOFT : INK;
   const head = [
     [x2 + u[0] * 30, y2 + u[1] * 30],
@@ -41,8 +23,7 @@ function Line({ spec, faded }: { spec: SplitSpec; faded?: boolean }) {
       <line x1={x1} y1={y1} x2={x2 - u[0] * 20} y2={y2 - u[1] * 20} stroke={color} strokeWidth="18" strokeLinecap="round" />
       <polygon points={head.map((p) => p.join(",")).join(" ")} fill={color} strokeLinejoin="round" />
       <circle cx={x1} cy={y1} r="28" fill={ACCENT} />
-      {/* Start is labeled on the side away from the dragged arrow. */}
-      <text x={clamp(x1 - n[0] * 80)} y={clamp(y1 - n[1] * 80) + 14} textAnchor="middle" className="eb-svg-label is-small is-accent">
+      <text x={labelX} y={labelY + 14} textAnchor="middle" className="eb-svg-label is-small is-accent">
         Start
       </text>
     </>
@@ -116,27 +97,46 @@ export function SplitPlay({ spec, locked, setDraft, setNote }: PlayProps<SplitSp
   );
 }
 
+// How far apart badges sit along the line, and their two rows' distances
+// from it. Neighbors take turns between the rows, so a crowd still fits.
+const BADGE_GAP = 42;
+const BADGE_ROWS = [120, 200];
+
 export function SplitReveal({ spec, results, indexOf }: { spec: SplitSpec; results: Result[]; indexOf: (id: string) => number }) {
-  const target = splitTarget(spec);
-  // The label sits off to one side of the line, never on it.
-  const [tx, ty] = at(spec, target);
-  const { n } = axes(spec);
-  const lx = tx + n[0] * 150;
-  const ly = ty + n[1] * 150 + 18;
+  const { u, n, length } = axes(spec);
   const name = spec.ask.mode === "percent" ? `${spec.ask.percent}%` : `${spec.ask.a} : ${spec.ask.b}`;
+  const answers = results
+    .flatMap((r) => (typeof r.answer === "number" ? [{ id: r.id, name: r.name, f: r.answer }] : []))
+    .sort((a, b) => a.f - b.f);
+  const along = spread(answers.map((a) => a.f * length), BADGE_GAP, 0, length);
+  const marks = answers.map((a, i) => {
+    const mark = at(spec, a.f);
+    const [x0, y0] = at(spec, 0);
+    const across = BADGE_ROWS[i % BADGE_ROWS.length];
+    const badge: Point = [x0 + u[0] * along[i] + n[0] * across, y0 + u[1] * along[i] + n[1] * across];
+    return { ...a, mark, badge, color: avatarColor(indexOf(a.id)) };
+  });
+  const avoid: Obstacle[] = marks.flatMap(({ mark, badge }) => [
+    { from: mark, to: badge, clearance: 10 },
+    { from: badge, to: badge, clearance: BADGE_R + 6 },
+  ]);
   return (
     <>
-      <Prompt kicker="Split" title={`${name} was here`} />
-      <Stage className="is-short">
+      <Prompt kicker="Split" title={`${name} was here`} sub="The black mark is the answer." />
+      <Stage>
         <svg className="eb-svg" viewBox="0 0 1000 1000" role="img" aria-label={`Where ${name} was, and everyone's marks`}>
-          <Line spec={spec} faded />
-          {results.map((r) =>
-            typeof r.answer === "number" ? <Tick key={r.id} spec={spec} f={r.answer} color={avatarColor(indexOf(r.id))} len={55} width={16} /> : null
-          )}
-          <Tick spec={spec} f={target} color={INK} len={85} width={20} />
-          <text x={Math.min(880, Math.max(120, lx))} y={Math.min(960, Math.max(60, ly))} textAnchor="middle" className="eb-svg-label">
-            {spec.ask.mode === "percent" ? `${spec.ask.percent}%` : `${Math.round(target * 100)}%`}
-          </text>
+          <Line spec={spec} faded avoid={avoid} />
+          {/* The answer goes underneath and is wider, so it never hides a close guess. */}
+          <Tick spec={spec} f={splitTarget(spec)} color={INK} len={70} width={30} />
+          {marks.map(({ id, mark, badge, color }) => (
+            <g key={id} stroke={color} strokeWidth="10" strokeLinecap="round">
+              <line x1={mark[0] - n[0] * 45} y1={mark[1] - n[1] * 45} x2={mark[0] + n[0] * 45} y2={mark[1] + n[1] * 45} />
+              <line x1={mark[0] + n[0] * 45} y1={mark[1] + n[1] * 45} x2={badge[0]} y2={badge[1]} strokeWidth="6" />
+            </g>
+          ))}
+          {marks.map(({ id, name: player, badge, color }) => (
+            <Badge key={id} at={badge} color={color} name={player} />
+          ))}
         </svg>
       </Stage>
     </>

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { avatarColor } from "../../shared/Avatar";
+import { spread } from "./layout";
 import type { AngleSpec, Answer } from "./rules";
-import { ACCENT, INK, Prompt, SOFT, Stage, arcPath, dragHandlers, polar, type PlayProps } from "./parts";
+import { ACCENT, Badge, INK, Prompt, SOFT, Stage, arcPath, dragHandlers, polar, type PlayProps } from "./parts";
 import type { Result } from "./types";
 
 const C = 500;
@@ -77,24 +78,41 @@ function CounterclockwiseHint({ base }: { base: number }) {
   );
 }
 
+// How far out badges sit, and how many degrees apart that keeps them.
+const BADGE_AT = 425;
+const BADGE_GAP = 10;
+
 export function AngleReveal({ spec, results, indexOf }: { spec: AngleSpec; results: Result[]; indexOf: (id: string) => number }) {
-  // The label sits just past the tip of the real arm.
-  const [lx, ly] = polar(C, C, spec.target, 445);
+  // Everyone's answer by how far it is from the target, -180 to 180.
+  const answers = results
+    .flatMap((r) => (typeof r.answer === "number" ? [{ id: r.id, name: r.name, off: ((r.answer - spec.target + 540) % 360) - 180 }] : []))
+    .sort((a, b) => a.off - b.off);
+  const badgeAt = spread(answers.map((a) => a.off), BADGE_GAP);
+  const arms = answers.map((a, i) => ({
+    ...a,
+    tip: polar(C, C, spec.target + a.off, 330),
+    badge: polar(C, C, spec.target + badgeAt[i], BADGE_AT),
+    color: avatarColor(indexOf(a.id)),
+  }));
   return (
     <>
-      <Prompt kicker="Angle" title={`${spec.target}° was here`} />
-      <Stage className="is-short">
-        <svg className="eb-svg" viewBox="0 0 1000 1000" role="img" aria-label={`The angle was ${spec.target} degrees`}>
+      <Prompt kicker="Angle" title={`${spec.target}° was here`} sub="The black line is the answer." />
+      <Stage>
+        <svg className="eb-svg" viewBox="0 0 1000 1000" role="img" aria-label={`The angle was ${spec.target} degrees, and everyone's lines`}>
           <Arm deg={0} color={SOFT} width={18} />
-          {results.map((r) =>
-            typeof r.answer === "number" ? <Arm key={r.id} deg={r.answer} len={330} color={avatarColor(indexOf(r.id))} width={12} /> : null
-          )}
           <path d={arcPath(C, C, 0, spec.target, 90)} fill="none" stroke={INK} strokeWidth="8" />
-          <Arm deg={spec.target} len={350} color={INK} width={22} />
+          {/* The answer goes underneath and is wider, so it never hides a close guess. */}
+          <Arm deg={spec.target} len={350} color={INK} width={30} />
+          {arms.map(({ id, tip, badge, color }) => (
+            <g key={id} stroke={color} strokeLinecap="round">
+              <line x1={C} y1={C} x2={tip[0]} y2={tip[1]} strokeWidth="10" />
+              <line x1={tip[0]} y1={tip[1]} x2={badge[0]} y2={badge[1]} strokeWidth="6" />
+            </g>
+          ))}
+          {arms.map(({ id, name, badge, color }) => (
+            <Badge key={id} at={badge} color={color} name={name} />
+          ))}
           <circle cx={C} cy={C} r="22" fill={INK} />
-          <text x={lx} y={ly + 16} textAnchor="middle" className="eb-svg-label">
-            {spec.target}°
-          </text>
         </svg>
       </Stage>
     </>
