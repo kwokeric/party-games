@@ -1,7 +1,17 @@
 import { type Connection, type ConnectionContext, type WSMessage } from "partyserver";
 import { GameServer } from "../game-server";
 import words from "../../src/games/imposter/words.json";
-import { MAX_PLAYERS, MIN_PLAYERS, maxImposters, pickFreshWord, shuffle, tallyVotes } from "../../src/games/imposter/rules";
+import {
+  MAX_PLAYERS,
+  MIN_PLAYERS,
+  maxImposters,
+  pickFreshWord,
+  shuffle,
+  standing,
+  stillIn,
+  tallyVotes,
+  type VoteRound,
+} from "../../src/games/imposter/rules";
 
 // Everyone but the imposter(s) privately gets the same secret word; the
 // imposter gets only a loosely related hint (if the host allows it). The
@@ -9,9 +19,16 @@ import { MAX_PLAYERS, MIN_PLAYERS, maxImposters, pickFreshWord, shuffle, tallyVo
 // words, collects everyone's vote, and holds the answer until the vote is
 // in. Same secrecy rule as Secret Hitler: a player's word is only ever
 // sent over their own socket, and nothing broadcast to everyone says who
-// the imposter is until results.
+// the imposter is until they're voted out or the results are in. With
+// several imposters, that includes the imposters themselves: none of them
+// is told who the others are.
+//
+// Each vote puts one player out. A caught imposter gets to guess the word
+// out loud (the "verdict" phase, with the word still hidden), and if there
+// are more imposters to find, everyone left gives a new clue for the same
+// word and votes again. rules.ts decides when it's over.
 
-type Phase = "lobby" | "reveal" | "voting" | "results";
+type Phase = "lobby" | "reveal" | "voting" | "verdict" | "results";
 
 type WordEntry = { word: string; hint: string };
 type Category = { id: string; name: string; words: WordEntry[] };
@@ -44,9 +61,7 @@ type Player = {
 };
 
 type Results = {
-  tally: { id: string; votes: number }[];
-  votedOutId: string | null;
-  caught: boolean;
+  outcome: "caught" | "guessed" | "escaped";
   imposterIds: string[];
   word: string;
   hint: string;
@@ -54,7 +69,7 @@ type Results = {
 };
 
 export default class Imposter extends GameServer<Player> {
-  persistKeys = ["players", "phase", "settings", "roster", "imposterIds", "entry", "categoryName", "firstPlayerId", "results", "usedWords"];
+  persistKeys = ["players", "phase", "settings", "roster", "imposterIds", "entry", "categoryName", "firstPlayerId", "starterId", "history", "results", "usedWords"];
 
   players = new Map<string, Player>();
   // Maps a live connection id to the stable player id that owns it, so a
@@ -77,6 +92,11 @@ export default class Imposter extends GameServer<Player> {
   entry: WordEntry | null = null;
   categoryName = "";
   firstPlayerId: string | null = null;
+  // Who starts the clues before the current vote. firstPlayerId is part of
+  // the deal, which stays the same all round.
+  starterId: string | null = null;
+  // This round's finished votes, oldest first.
+  history: VoteRound[] = [];
   results: Results | null = null;
   // Words already played in this room, so back-to-back rounds don't repeat
   // until the selected categories run dry.
@@ -162,6 +182,10 @@ export default class Imposter extends GameServer<Player> {
       this.handleSeen(connection);
     } else if (data.type === "vote" && typeof data.targetId === "string") {
       this.handleVote(connection, data.targetId);
+    } else if (data.type === "next") {
+      this.handleNext(connection);
+    } else if (data.type === "guessed") {
+      this.handleGuessed(connection);
     } else if (data.type === "play-again") {
       this.playAgain(connection);
     } else if (data.type === "reset") {
@@ -248,6 +272,8 @@ export default class Imposter extends GameServer<Player> {
     // Picked independently of the imposters, so going first says nothing
     // about who the imposter is.
     this.firstPlayerId = ids[Math.floor(Math.random() * ids.length)];
+    this.starterId = this.firstPlayerId;
+    this.history = [];
     this.results = null;
     for (const p of this.players.values()) {
       p.ready = false;
@@ -303,11 +329,25 @@ export default class Imposter extends GameServer<Player> {
     this.broadcastPlayers();
   }
 
-  // One vote per player, final once cast, and never for yourself.
+  // Everyone who hasn't been voted out.
+  activeIds(): string[] {
+    return stillIn(this.roster, this.history);
+  }
+
+  // Whose phone moves the game on from a verdict: the host, or if they're
+  // away or sitting this round out, the first player who's here.
+  runnerId(): string | null {
+    const live = this.connectedRoster();
+    return (live.find((p) => p.isHost) ?? live[0])?.id ?? null;
+  }
+
+  // One vote per player, final once cast, and never for yourself. Anyone
+  // voted out can't vote or be voted for.
   handleVote(connection: Connection, targetId: string) {
     const voter = this.playerFor(connection);
     if (!voter || this.phase !== "voting") return;
-    if (!this.roster.includes(voter.id) || !this.roster.includes(targetId)) return;
+    const active = this.activeIds();
+    if (!active.includes(voter.id) || !active.includes(targetId)) return;
     if (targetId === voter.id || voter.vote) return;
     voter.vote = targetId;
     this.broadcastPlayers();
@@ -316,18 +356,51 @@ export default class Imposter extends GameServer<Player> {
 
   checkAllVoted() {
     if (this.phase !== "voting") return;
-    const live = this.connectedRoster();
+    const active = this.activeIds();
+    const live = this.connectedRoster().filter((p) => active.includes(p.id));
     if (live.length === 0 || !live.every((p) => p.vote)) return;
 
     const { tally, votedOutId } = tallyVotes(
-      this.roster,
-      this.roster.map((id) => this.players.get(id)?.vote)
+      active,
+      active.map((id) => this.players.get(id)?.vote)
     );
+    const wasImposter = votedOutId !== null && this.imposterIds.has(votedOutId);
+    this.history.push({ tally, outId: votedOutId, wasImposter });
 
+    if (standing(this.history, this.imposterIds.size) === "imposters-win") {
+      this.finish("escaped");
+      return;
+    }
+    // Even the last imposter caught gets a guess before the word is shown.
+    this.phase = "verdict";
+    this.broadcastPlayers();
+  }
+
+  // The verdict is done with: a caught imposter guessed wrong (or didn't
+  // guess), or the crew made a mistake they could afford.
+  handleNext(connection: Connection) {
+    if (this.phase !== "verdict" || this.playerFor(connection)?.id !== this.runnerId()) return;
+    if (standing(this.history, this.imposterIds.size) === "crew-wins") {
+      this.finish("caught");
+      return;
+    }
+    const active = this.activeIds();
+    this.starterId = active[Math.floor(Math.random() * active.length)];
+    for (const p of this.players.values()) p.vote = null;
+    this.phase = "voting";
+    this.broadcastPlayers();
+  }
+
+  // The imposter who was just caught guessed the word out loud.
+  handleGuessed(connection: Connection) {
+    if (this.phase !== "verdict" || this.playerFor(connection)?.id !== this.runnerId()) return;
+    if (!this.history[this.history.length - 1]?.wasImposter) return;
+    this.finish("guessed");
+  }
+
+  finish(outcome: Results["outcome"]) {
     this.results = {
-      tally,
-      votedOutId,
-      caught: votedOutId !== null && this.imposterIds.has(votedOutId),
+      outcome,
       imposterIds: [...this.imposterIds],
       word: this.entry?.word ?? "",
       hint: this.entry?.hint ?? "",
@@ -347,6 +420,8 @@ export default class Imposter extends GameServer<Player> {
     this.dropAwayPlayers();
     this.roster = [];
     this.imposterIds = new Set();
+    this.history = [];
+    this.starterId = null;
     this.entry = null;
     this.results = null;
     for (const p of this.players.values()) {
@@ -361,7 +436,7 @@ export default class Imposter extends GameServer<Player> {
   sendStateTo(connection: Connection) {
     const player = this.playerFor(connection);
     if (!player) return;
-    if (this.phase === "reveal" || this.phase === "voting") {
+    if (this.phase === "reveal" || this.phase === "voting" || this.phase === "verdict") {
       this.sendWordTo(connection, player);
     } else if (this.phase === "results" && this.results) {
       this.sendWordTo(connection, player);
@@ -369,8 +444,8 @@ export default class Imposter extends GameServer<Player> {
     }
   }
 
-  // Votes are broadcast only as "has voted", never who for — results are
-  // the first time anyone sees the tally.
+  // Votes are broadcast only as "has voted", never who for. The tally
+  // comes with `history` once a vote is over.
   broadcastPlayers() {
     for (const conn of this.getConnections()) {
       const pid = this.connIndex.get(conn.id);
@@ -384,6 +459,10 @@ export default class Imposter extends GameServer<Player> {
           settings: this.settings,
           categories: CATEGORY_LIST,
           roster: this.roster,
+          imposterCount: this.imposterIds.size,
+          history: this.history,
+          starterId: this.starterId,
+          runnerId: this.runnerId(),
           myVote: me?.vote ?? null,
           players: [...this.players.values()].map((p) => ({
             id: p.id,

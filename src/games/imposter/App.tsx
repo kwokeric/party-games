@@ -5,6 +5,7 @@ import { MAX_PLAYERS, MIN_PLAYERS } from "./rules";
 import { LobbyView } from "./LobbyView";
 import { RevealView } from "./RevealView";
 import { VotingView } from "./VotingView";
+import { VerdictView } from "./VerdictView";
 import { ResultsView } from "./ResultsView";
 import { makeTable } from "./table";
 import type { Deal, Results, RoomState, ServerMessage, Settings } from "./types";
@@ -16,6 +17,10 @@ const INITIAL: RoomState = {
   settings: { imposterCount: 1, imposterHint: true, showCategory: true, categories: [] },
   categories: [],
   roster: [],
+  imposterCount: 1,
+  history: [],
+  starterId: null,
+  runnerId: null,
   myVote: null,
   players: [],
 };
@@ -86,18 +91,21 @@ export function App() {
   // (After a reconnect the round's screen can show for a moment before the
   // deal is replayed, so those screens cope with `deal` being null.)
   const inRound = myId !== null && state.roster.includes(myId);
-  let view: "lobby" | "reveal" | "voting" | "results" = state.phase;
+  let view: RoomState["phase"] = state.phase;
   if (state.phase === "lobby" || !inRound) view = "lobby";
-  else if (state.phase === "results" && !results) view = "voting";
+  else if (state.phase === "results" && !results) view = "verdict";
 
   const room = connection.room;
   switch (view) {
     case "lobby":
       return <LobbyView room={room} state={shown} table={table} send={send} changeSettings={changeSettings} />;
     case "reveal":
-      return <RevealView key={dealNumber} room={room} deal={deal} table={table} send={send} />;
+      return <RevealView key={dealNumber} room={room} state={shown} deal={deal} table={table} send={send} />;
     case "voting":
-      return <VotingView key={dealNumber} room={room} deal={deal} myVote={state.myVote} table={table} send={send} />;
+      // Each vote of a round starts with nobody picked.
+      return <VotingView key={`${dealNumber}-${state.history.length}`} room={room} state={shown} deal={deal} table={table} send={send} />;
+    case "verdict":
+      return <VerdictView key={`${dealNumber}-${state.history.length}`} room={room} state={shown} table={table} send={send} />;
     case "results":
       return <ResultsView key={dealNumber} room={room} state={shown} results={results!} table={table} send={send} />;
   }

@@ -45,7 +45,7 @@ make.
     <td align="center" width="33%">
       <img src="screenshots/imposter.png" alt="Imposter: a revealed word card reading Bacon" width="220" /><br />
       <b>Imposter</b> · 3-12 players<br />
-      Everyone gets the same secret word except the imposter. Give one-word clues in person, then vote on who's faking it.
+      Everyone gets the same secret word except the imposter. Give one-word clues in person, then vote on who's faking it. With two or three imposters, keep voting until they're all caught.
     </td>
   </tr>
   <tr>

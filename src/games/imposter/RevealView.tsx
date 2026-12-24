@@ -1,21 +1,21 @@
 import { useState } from "react";
 import { CtaNote, PlayTopbar, PlayView } from "../../shared/Play";
-import { Progress, type Table } from "./table";
-import type { Deal } from "./types";
+import { FirstUp, Progress, type Table } from "./table";
+import type { Deal, RoomState } from "./types";
 import { useFitText } from "./useFitText";
 
 type Props = {
   room: string | null;
+  state: RoomState;
   deal: Deal | null;
   table: Table;
   send: (message: object) => void;
 };
 
-export function RevealView({ room, deal, table, send }: Props) {
+export function RevealView({ room, state, deal, table, send }: Props) {
   const [flipped, setFlipped] = useState(false);
   const [hasLooked, setHasLooked] = useState(false);
   const iHaveSeen = table.me?.seen ?? false;
-  const firstId = deal?.firstPlayerId;
 
   let note = { strong: "", text: "" };
   if (iHaveSeen) note = { strong: "Got it", text: "Waiting for everyone else…" };
@@ -65,24 +65,18 @@ export function RevealView({ room, deal, table, send }: Props) {
             <b>Tap to see your word</b>
             <small>Keep your screen to yourself</small>
           </span>
-          <span className="imp-card-face imp-card-back">{deal && <CardBack deal={deal} />}</span>
+          <span className="imp-card-face imp-card-back">{deal && <CardBack deal={deal} imposterCount={state.imposterCount} />}</span>
         </button>
       </section>
 
-      <section className="play-card imp-first-up">
-        <span>{table.avatar(firstId)}</span>
-        <div>
-          <span className="imp-first-up-label">Who goes first</span>
-          <b>{firstId === table.myId ? "You, then clockwise" : `${table.nameOf(firstId)}, then clockwise`}</b>
-        </div>
-      </section>
+      <FirstUp table={table} playerId={deal?.firstPlayerId} />
 
       <Progress table={table} isDone={(p) => p.seen} label="have seen their word" />
     </PlayView>
   );
 }
 
-function CardBack({ deal }: { deal: Deal }) {
+function CardBack({ deal, imposterCount }: { deal: Deal; imposterCount: number }) {
   const bigWord = useFitText<HTMLSpanElement>(46);
   const category = deal.category && <span className="imp-cat-chip">Category · {deal.category}</span>;
   return deal.isImposter ? (
@@ -98,7 +92,11 @@ function CardBack({ deal }: { deal: Deal }) {
         </span>
       )}
       {category}
-      <span className="imp-card-desc">Blend in, and work out the word from everyone's clues.</span>
+      <span className="imp-card-desc">
+        {imposterCount > 1
+          ? `You're one of ${imposterCount} imposters, but none of you know who the others are.`
+          : "Blend in, and work out the word from everyone's clues."}
+      </span>
       <small className="imp-card-hide">Tap to hide</small>
     </>
   ) : (
@@ -108,7 +106,7 @@ function CardBack({ deal }: { deal: Deal }) {
         {deal.word}
       </span>
       {category}
-      <span className="imp-card-desc">Give a one-word clue that proves you know it, without making it easy for the imposter.</span>
+      <span className="imp-card-desc">Give a one-word clue that proves you know it, without making it easy for the imposter{imposterCount > 1 ? "s" : ""}.</span>
       <small className="imp-card-hide">Tap to hide</small>
     </>
   );

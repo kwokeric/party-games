@@ -1,6 +1,7 @@
 import { PlayTopbar, PlayView } from "../../shared/Play";
 import { NextGameCard } from "../../shared/TournamentSettings";
-import type { Table } from "./table";
+import { countCaught } from "./rules";
+import { VoteTally, type Table } from "./table";
 import type { Results, RoomState } from "./types";
 import { useFitText } from "./useFitText";
 
@@ -13,18 +14,25 @@ type Props = {
 };
 
 export function ResultsView({ room, state, results, table, send }: Props) {
-  const { tally, votedOutId, caught, imposterIds, word, hint } = results;
+  const { outcome, imposterIds, word, hint } = results;
+  const { history } = state;
+  const crewWins = outcome === "caught";
+  const several = imposterIds.length > 1;
   const { nameOf, amHost } = table;
   const showHint = state.settings.imposterHint;
-  const voters = Math.max(1, state.roster.length);
-  const votesFor = (id: string) => tally.find((t) => t.id === id)?.votes ?? 0;
   const wordRef = useFitText<HTMLElement>(24, 12);
   const hintRef = useFitText<HTMLElement>(24, 12);
 
-  let detail: string;
-  if (votedOutId === null) detail = "The vote was a tie, so nobody was voted out.";
-  else if (caught) detail = `${nameOf(votedOutId)} got ${votesFor(votedOutId)} of ${voters} votes`;
-  else detail = `Most votes went to ${nameOf(votedOutId)}, who was in on the word.`;
+  const last = history[history.length - 1];
+  const lastOut = last?.outId ?? null;
+  let detail = "";
+  if (outcome === "guessed") detail = `${nameOf(lastOut)} was caught, but guessed the word.`;
+  else if (crewWins && several) detail = `All ${imposterIds.length} imposters were caught.`;
+  else if (crewWins) detail = `${nameOf(lastOut)} got ${last?.tally[0]?.votes ?? 0} of ${last?.tally.length ?? 0} votes`;
+  else if (last) {
+    detail = lastOut === null ? "The vote was a tie, so nobody was voted out." : `Most votes went to ${nameOf(lastOut)}, who was in on the word.`;
+    if (several) detail += ` The crew caught ${countCaught(history)} of ${imposterIds.length}.`;
+  }
 
   const connectedCount = state.players.filter((p) => p.connected).length;
   const { imposterCount, imposterHint, categories } = state.settings;
@@ -63,12 +71,12 @@ export function ResultsView({ room, state, results, table, send }: Props) {
     >
       <PlayTopbar title="Imposter" subtitle="Results" room={room} />
 
-      <section className={"play-card imp-verdict" + (caught ? " is-caught" : " is-escaped")}>
-        <span className="imp-outcome">{caught ? "Caught" : "Escaped"}</span>
+      <section className={"play-card imp-verdict" + (crewWins ? " is-caught" : " is-escaped")}>
+        <span className="imp-outcome">{crewWins ? "Caught" : outcome === "guessed" ? "Guessed it" : "Escaped"}</span>
         {/* The big reveal: each imposter's tile pops in and gets stamped.
             Keyed on who they are, so the animation plays once per result
             and not on every update. */}
-        <div key={imposterIds.join(",")} className={"imp-suspects" + (imposterIds.length > 1 ? " is-many" : "")}>
+        <div key={imposterIds.join(",")} className={"imp-suspects" + (several ? " is-many" : "")}>
           {imposterIds.map((id) => (
             <div key={id} className="imp-suspect">
               <div className="imp-suspect-tile">
@@ -80,7 +88,7 @@ export function ResultsView({ room, state, results, table, send }: Props) {
           ))}
         </div>
         <h2 className="imp-outcome-title">
-          {caught ? "The crew wins!" : imposterIds.length > 1 ? "The imposters win!" : "The imposter wins!"}
+          {crewWins ? "The crew wins!" : several ? "The imposters win!" : "The imposter wins!"}
         </h2>
         <p className="imp-outcome-detail">{detail}</p>
       </section>
@@ -98,37 +106,9 @@ export function ResultsView({ room, state, results, table, send }: Props) {
         </div>
       </section>
 
-      <section className="play-card">
-        <div className="play-card-head">
-          <h2>Votes</h2>
-        </div>
-        <ul className="imp-tally">
-          {/* Everyone who got a vote, plus any imposter who didn't, so a
-              clean escape still shows the imposter sitting at zero. */}
-          {tally
-            .filter(({ id, votes }) => votes > 0 || imposterIds.includes(id))
-            .map(({ id, votes }) => (
-              <li key={id} className={imposterIds.includes(id) ? "is-imposter" : undefined}>
-                {table.avatar(id)}
-                <span className="imp-tally-name">{nameOf(id)}</span>
-                <span className="imp-tally-bar">
-                  <i style={{ width: `${(votes / voters) * 100}%` }} />
-                </span>
-                <b className="imp-tally-count">
-                  {votes} vote{votes === 1 ? "" : "s"}
-                </b>
-              </li>
-            ))}
-        </ul>
-      </section>
-
-      {/* Only a caught imposter has anything left to play for. */}
-      {caught && (
-        <section className="play-card imp-last-chance">
-          🎯 <b>Last chance: </b>
-          {nameOf(votedOutId)} can still win by guessing the word out loud.
-        </section>
-      )}
+      {history.map((vote, i) => (
+        <VoteTally key={i} table={table} title={history.length > 1 ? `Vote ${i + 1}` : "Votes"} vote={vote} imposterIds={imposterIds} />
+      ))}
     </PlayView>
   );
 }

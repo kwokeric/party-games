@@ -1,6 +1,8 @@
 // What the Imposter server (party/games/imposter.ts) sends.
 
-export type Phase = "lobby" | "reveal" | "voting" | "results";
+import type { VoteRound } from "./rules";
+
+export type Phase = "lobby" | "reveal" | "voting" | "verdict" | "results";
 
 export type Player = {
   id: string;
@@ -30,6 +32,14 @@ export type RoomState = {
   categories: Category[];
   /** Who was dealt into the current round, in deal order. */
   roster: string[];
+  /** How many imposters were dealt this round (never who). */
+  imposterCount: number;
+  /** The finished votes this round, oldest first. */
+  history: VoteRound[];
+  /** Who gives the first clue before the current vote. */
+  starterId: string | null;
+  /** Whose phone moves the game on from a verdict: the host, if they're playing. */
+  runnerId: string | null;
   /** Who this player voted for; votes are secret until results. */
   myVote: string | null;
   players: Player[];
@@ -44,10 +54,11 @@ export type Deal = {
   firstPlayerId: string;
 };
 
+export type Outcome = "caught" | "guessed" | "escaped";
+
 export type Results = {
-  tally: { id: string; votes: number }[];
-  votedOutId: string | null;
-  caught: boolean;
+  /** All caught, a caught imposter guessed the word, or the crew ran out of mistakes. */
+  outcome: Outcome;
   imposterIds: string[];
   word: string;
   hint: string;

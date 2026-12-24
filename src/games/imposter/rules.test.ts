@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { seeded } from "../../shared/testing";
-import { MAX_PLAYERS, MIN_PLAYERS, maxImposters, pickFreshWord, shuffle, tallyVotes } from "./rules";
+import {
+  MAX_PLAYERS,
+  MIN_PLAYERS,
+  allowedMistakes,
+  maxImposters,
+  pickFreshWord,
+  shuffle,
+  standing,
+  stillIn,
+  tallyVotes,
+  type VoteRound,
+} from "./rules";
 import words from "./words.json";
 
 const tableSizes = Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => MIN_PLAYERS + i);
@@ -101,5 +112,44 @@ describe("tallyVotes", () => {
 
   it("votes nobody out when nobody voted", () => {
     expect(tallyVotes(roster, [null, undefined, null, null]).votedOutId).toBeNull();
+  });
+});
+
+describe("standing", () => {
+  const vote = (outId: string | null, wasImposter = false): VoteRound => ({ tally: [], outId, wasImposter });
+
+  it("decides a one-imposter game on the first vote", () => {
+    expect(standing([vote("ana", true)], 1)).toBe("crew-wins");
+    expect(standing([vote("ana")], 1)).toBe("imposters-win");
+    expect(standing([vote(null)], 1)).toBe("imposters-win");
+  });
+
+  it("needs every imposter caught", () => {
+    expect(standing([vote("ana", true)], 2)).toBe("undecided");
+    expect(standing([vote("ana", true), vote("ben", true)], 2)).toBe("crew-wins");
+  });
+
+  it("forgives one wrong vote or tie with several imposters, but not two", () => {
+    expect(standing([vote("ana")], 2)).toBe("undecided");
+    expect(standing([vote(null)], 3)).toBe("undecided");
+    expect(standing([vote("ana"), vote("ben", true), vote("cy", true)], 2)).toBe("crew-wins");
+    expect(standing([vote(null), vote("ben", true), vote("cy")], 2)).toBe("imposters-win");
+  });
+
+  it("ends before the imposters could match the crew in numbers", () => {
+    for (const n of tableSizes) {
+      const imposters = maxImposters(n);
+      expect(n - imposters - allowedMistakes(imposters)).toBeGreaterThan(imposters);
+    }
+  });
+});
+
+describe("stillIn", () => {
+  it("drops everyone voted out, and nobody on a tie", () => {
+    const history = [
+      { tally: [], outId: "ben", wasImposter: false },
+      { tally: [], outId: null, wasImposter: false },
+    ];
+    expect(stillIn(["ana", "ben", "cy"], history)).toEqual(["ana", "cy"]);
   });
 });

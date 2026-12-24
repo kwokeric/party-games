@@ -577,6 +577,62 @@
   font-weight: 700;
 }
 
+/* --- Between votes -------------------------------------------------------- */
+
+.play-view .imp-table-head .imp-status {
+  margin-top: 8px;
+  font-weight: 600;
+  color: var(--pv-ink);
+}
+
+.play-view .imp-again {
+  gap: 2px;
+  background: var(--pv-accent-soft);
+  border-color: #d6e4fb;
+}
+
+.play-view .imp-again b {
+  font-family: var(--pv-display);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.play-view .imp-again p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--pv-ink-soft);
+}
+
+.play-view .imp-seat.is-out .play-avatar,
+.play-view .imp-seat.is-out .imp-seat-name {
+  opacity: 0.4;
+}
+
+.play-view .imp-seat-out {
+  margin-top: -4px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--pv-ink-soft);
+}
+
+.play-view .imp-seat-out.is-imposter {
+  color: var(--pv-danger);
+}
+
+/* No name under the tile here, so leave the stamp some room. */
+.play-view .imp-suspects.is-verdict {
+  margin-bottom: 24px;
+}
+
+.play-view .imp-stamp.is-crew {
+  background: var(--pv-ink-soft);
+}
+
+.play-view .play-btn.imp-guessed-btn {
+  flex: 1;
+}
+
 .play-view .imp-last-chance {
   display: block;
   background: #fff8ec;

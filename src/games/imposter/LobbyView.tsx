@@ -74,6 +74,10 @@ export function LobbyView({ room, state, table, send, changeSettings }: Props) {
           <li>Everyone gets the same secret word except the imposter, who only gets a loosely related hint.</li>
           <li>Go around the circle in person. Each player says one word related to the secret word.</li>
           <li>Then everyone votes on who the imposter is. The imposter wins by staying hidden, or by guessing the word once caught.</li>
+          <li>
+            With 2 or 3 imposters, not even they know who the others are. Whoever is voted out is revealed, then everyone left gives a new clue and
+            votes again. The crew has to catch them all, and loses on its second wrong vote. A tie counts as wrong.
+          </li>
         </>
       }
       settings={

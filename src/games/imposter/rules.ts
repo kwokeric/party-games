@@ -49,3 +49,41 @@ export function tallyVotes(roster: readonly string[], votes: Iterable<string | n
   const votedOutId = top > 0 && leaders.length === 1 ? leaders[0].id : null;
   return { tally, votedOutId };
 }
+
+/** One finished vote: who went out (null on a tie), and what they were. */
+export type VoteRound = {
+  /** Everyone still in at the time, most votes first. */
+  tally: { id: string; votes: number }[];
+  outId: string | null;
+  wasImposter: boolean;
+};
+
+/**
+ * How many votes the crew can get wrong and still play on. With one
+ * imposter the first vote decides it; with more, the crew gets one mistake.
+ */
+export function allowedMistakes(imposterCount: number): number {
+  return imposterCount > 1 ? 1 : 0;
+}
+
+/** Votes that didn't catch an imposter. A tie counts. */
+export function countMistakes(history: readonly VoteRound[]): number {
+  return history.filter((v) => !v.wasImposter).length;
+}
+
+export function countCaught(history: readonly VoteRound[]): number {
+  return history.filter((v) => v.wasImposter).length;
+}
+
+/** The roster without anyone who has been voted out. */
+export function stillIn(roster: readonly string[], history: readonly VoteRound[]): string[] {
+  const out = new Set(history.map((v) => v.outId));
+  return roster.filter((id) => !out.has(id));
+}
+
+/** Where the votes so far leave the game. */
+export function standing(history: readonly VoteRound[], imposterCount: number): "crew-wins" | "imposters-win" | "undecided" {
+  if (countCaught(history) >= imposterCount) return "crew-wins";
+  if (countMistakes(history) > allowedMistakes(imposterCount)) return "imposters-win";
+  return "undecided";
+}
