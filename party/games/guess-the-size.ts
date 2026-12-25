@@ -36,6 +36,9 @@ type Player = {
   name: string;
   isHost: boolean;
   guess: number | null;
+  // Where they have the slider before locking in. Counts as their guess if
+  // the round ends first.
+  draft: number | null;
   ready: boolean;
   totalScore: number;
 };
@@ -85,6 +88,7 @@ export default class GuessTheSize extends GameServer<Player> {
         name: requestedName || `Player ${this.players.size + 1}`,
         isHost,
         guess: null,
+        draft: null,
         ready: false,
         totalScore: 0,
       });
@@ -145,6 +149,9 @@ export default class GuessTheSize extends GameServer<Player> {
       this.updateSettings(connection, data.maxRounds, data.roundDurationMs);
     } else if (data.type === "guess" && typeof data.length_m === "number") {
       this.submitGuess(connection, data.length_m);
+    } else if (data.type === "draft" && typeof data.length_m === "number") {
+      const player = this.playerFor(connection);
+      if (player && this.phase === "guessing") player.draft = Math.max(0.001, data.length_m);
     } else if (data.type === "force-reveal") {
       const player = this.playerFor(connection);
       if (player?.isHost && this.phase === "guessing") this.reveal();
@@ -205,6 +212,7 @@ export default class GuessTheSize extends GameServer<Player> {
     this.roundEndsAt = this.roundDurationMs ? Date.now() + this.roundDurationMs : 0;
     for (const p of this.players.values()) {
       p.guess = null;
+      p.draft = null;
       p.ready = false;
     }
 
@@ -274,6 +282,8 @@ export default class GuessTheSize extends GameServer<Player> {
     const trueLength = this.round.objectB.length_m;
 
     const guesses = [...this.players.values()].map((p) => {
+      // Out of time: whatever the slider was on is their guess.
+      p.guess ??= p.draft ?? null;
       const score = p.guess === null ? 0 : scoreGuess(p.guess, trueLength);
       p.totalScore += score;
       return { id: p.id, name: p.name, guess_m: p.guess, score };
@@ -369,6 +379,7 @@ export default class GuessTheSize extends GameServer<Player> {
     this.roundEndsAt = 0;
     for (const p of this.players.values()) {
       p.guess = null;
+      p.draft = null;
       p.ready = false;
       p.totalScore = 0;
     }
@@ -389,6 +400,7 @@ export default class GuessTheSize extends GameServer<Player> {
     if (this.phase === "lobby" || !this.round) return;
 
     if (this.phase === "guessing" || this.phase === "reveal") {
+      const player = this.playerFor(connection);
       connection.send(
         JSON.stringify({
           type: "round-start",
@@ -403,6 +415,9 @@ export default class GuessTheSize extends GameServer<Player> {
           },
           durationMs: this.roundDurationMs,
           endsAt: this.roundEndsAt || null,
+          // So a page refresh keeps this player's own slider and lock.
+          myGuess: player?.guess ?? player?.draft ?? null,
+          locked: player ? player.guess !== null : false,
         })
       );
     }

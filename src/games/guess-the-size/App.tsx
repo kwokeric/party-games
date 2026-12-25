@@ -17,7 +17,7 @@ export function App() {
   const [reveal, setReveal] = useState<Reveal | null>(null);
   const [final, setFinal] = useState<Final | null>(null);
   // Where this player has the slider, in meters. The reveal falls back to
-  // it for someone who never locked a guess in.
+  // it for someone the server has no guess from.
   const guessRef = useRef(1);
   // The round on screen. A reconnect replays it; a replay of the one already
   // showing is skipped so the player's guess isn't reset.
@@ -41,7 +41,7 @@ export function App() {
         const key = `${next.roundNumber}|${next.objectA.id}|${next.objectB.id}|${next.endsAt}`;
         if (key === shownRound.current) break;
         shownRound.current = key;
-        guessRef.current = next.objectA.length_m;
+        guessRef.current = next.myGuess ?? next.objectA.length_m;
         setRound(next);
         setView("guessing");
         break;

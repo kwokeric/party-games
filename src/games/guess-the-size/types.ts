@@ -29,6 +29,9 @@ export type Round = {
   objectB: GameObject;
   durationMs: number | null;
   endsAt: number | null;
+  /** This player's own slider and lock, sent when they reconnect mid-round. */
+  myGuess?: number | null;
+  locked?: boolean;
 };
 
 export type Guess = { id: string; name: string; guess_m: number | null; score: number };
@@ -40,7 +43,7 @@ export type Reveal = {
   guesses: Guess[];
   /**
    * Where this player left the slider when the reveal came in, shown for
-   * someone who never locked a guess in.
+   * someone the server has no guess from.
    */
   sliderGuess: number;
 };

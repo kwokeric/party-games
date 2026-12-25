@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
 import { Avatar } from "../../shared/Avatar";
 import { ConnectionStatus, CountdownRing, CtaNote, PlayTopbar, PlayView } from "../../shared/Play";
 import type { GameConnection } from "../../shared/useGameConnection";
@@ -19,16 +19,19 @@ type Props = {
 const REFERENCE_PX = 140;
 // The largest object is zoomed out to about this size after a drag.
 const STAGE_FIT_PX = 300;
-// How close the drag handle may get to the stage's edge mid-drag.
+// How close the drag handle's corner may get to the stage's edge.
 const EDGE_MARGIN_PX = 28;
-const MIN_ZOOM = 0.2;
+const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 5;
 const ZOOM_STEP = 1.5;
+// Finer steps, down to a lower limit, when zooming out to fit the stage.
+const FIT_STEP = 1.05;
+const MIN_FIT_ZOOM = 0.02;
 
 export function GuessingView({ connection, round, players, guessRef }: Props) {
   const { room, send, status } = connection;
   const { objectA, objectB } = round;
-  const [submitted, setSubmitted] = useState(false);
+  const [submitted, setSubmitted] = useState(round.locked ?? false);
   const [readout, setReadout] = useState(() => formatMeters(guessRef.current));
   const [dragging, setDragging] = useState(false);
 
@@ -94,20 +97,46 @@ export function GuessingView({ connection, round, players, guessRef }: Props) {
     );
   }
 
+  // Zooms out (never in) until both drawings and the handle are on the
+  // stage. Drawings vary a lot in shape, so their real size on screen is
+  // measured: two wide ones can overflow a phone at the starting zoom.
+  function fitStage() {
+    const largest = Math.max(objectA.length_m, guessRef.current) * pxPerMeter();
+    if (largest > STAGE_FIT_PX) geo.current.zoom *= STAGE_FIT_PX / largest;
+    renderAll();
+    while (geo.current.zoom > MIN_FIT_ZOOM && isStageOverflowing(EDGE_MARGIN_PX)) {
+      geo.current.zoom /= FIT_STEP;
+      renderAll();
+    }
+  }
+
+  // Fit once both drawings are in, and again whenever the stage changes
+  // size (a rotated phone, a resized window).
   useLayoutEffect(() => {
-    if (svgA && svgB) renderAll();
-    // renderAll reads only refs; re-run once both drawings are in.
+    const stage = stageRef.current;
+    if (!svgA || !svgB || !stage) return;
+    fitStage();
+    const observer = new ResizeObserver(() => {
+      if (!geo.current.dragging) fitStage();
+    });
+    observer.observe(stage);
+    return () => observer.disconnect();
+    // fitStage reads only refs and this round's objects.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [svgA, svgB]);
 
-  // Zooms out (never in) so the larger object stays a comfortable size,
-  // after the player lets go of a big drag.
-  function autoFitZoom() {
-    const largest = Math.max(objectA.length_m, guessRef.current) * pxPerMeter();
-    if (largest <= STAGE_FIT_PX) return;
-    geo.current.zoom = Math.max(MIN_ZOOM, geo.current.zoom * (STAGE_FIT_PX / largest));
-    renderAll();
+  // The server always knows where the slider is, so when time runs out it
+  // can count that as the guess. Submitting at zero from here instead would
+  // race the server ending the round.
+  function sendDraft() {
+    send({ type: "draft", length_m: guessRef.current });
   }
+
+  useEffect(() => {
+    if (!round.locked) sendDraft();
+    // Once per round: the starting position, for someone who never drags.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const dragPos = (e: PointerEvent) => (objectB.axis === "width" ? e.clientX : e.clientY);
 
@@ -153,13 +182,14 @@ export function GuessingView({ connection, round, players, guessRef }: Props) {
     guessRef.current = Math.max(0.01, geo.current.dragStartGuess + delta / pxPerMeter());
     renderObjectB();
     keepHandleInBounds(e);
+    sendDraft();
   }
 
   function endDrag() {
     if (!geo.current.dragging) return;
     geo.current.dragging = false;
     setDragging(false);
-    autoFitZoom();
+    fitStage();
   }
 
   function zoomIn() {
@@ -167,14 +197,15 @@ export function GuessingView({ connection, round, players, guessRef }: Props) {
     geo.current.zoom = Math.min(MAX_ZOOM, previous * ZOOM_STEP);
     renderAll();
     // Undo a step that would push an object past the stage.
-    if (isStageOverflowing()) {
+    if (isStageOverflowing(EDGE_MARGIN_PX)) {
       geo.current.zoom = previous;
       renderAll();
     }
   }
 
   function zoomOut() {
-    geo.current.zoom = Math.max(MIN_ZOOM, geo.current.zoom / ZOOM_STEP);
+    // Already below the minimum if that's what it took to fit.
+    geo.current.zoom = Math.min(geo.current.zoom, Math.max(MIN_ZOOM, geo.current.zoom / ZOOM_STEP));
     renderAll();
   }
 
