@@ -438,3 +438,29 @@
   background: rgba(213, 96, 98, 0.1);
 }
 
+.gts-seg {
+  flex: none;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--cream);
+}
+
+.gts-seg button {
+  padding: 7px 12px;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.gts-seg button.is-selected {
+  background: #ffffff;
+  color: var(--lb-accent);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}

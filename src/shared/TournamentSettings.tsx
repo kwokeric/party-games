@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Dropdown, type DropdownOption } from "./Dropdown";
 import { SettingsIcon } from "./icons";
 
@@ -22,24 +23,27 @@ export function durationOptions(min: number, max: number, step: number, untimed:
   return untimed === "first" ? [noLimit, "divider" as const, ...timed] : [...timed, "divider" as const, noLimit];
 }
 
-/** The host's panel: a rounds stepper and a time-per-round dropdown. */
+/** The host's panel: a rounds stepper and a time-per-round dropdown, under any rows of the game's own (`children`). */
 export function TournamentSettingsPanel({
   settings,
   changeSettings,
   minRounds,
   maxRounds,
   durations,
+  children,
 }: {
   settings: TournamentSettings;
   changeSettings: (next: TournamentSettings) => void;
   minRounds: number;
   maxRounds: number;
   durations: DropdownOption<number | null>[];
+  children?: ReactNode;
 }) {
   const setRounds = (n: number) => changeSettings({ ...settings, maxRounds: Math.min(maxRounds, Math.max(minRounds, n)) });
   return (
     <div id="lobby-settings-panel" className="lobby-panel lobby-settings-panel">
       <h3>Round settings</h3>
+      {children}
       <div className="lobby-settings-row">
         <span className="lobby-settings-label">Rounds</span>
         <div className="lobby-stepper">

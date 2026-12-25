@@ -6,8 +6,11 @@ import {
 import { GameServer } from "../game-server";
 import objects from "../../src/games/guess-the-size/objects.json";
 import {
+  DEFAULT_DIFFICULTY,
   DEFAULT_MAX_ROUNDS,
   DEFAULT_ROUND_DURATION_MS,
+  DIFFICULTIES,
+  type Difficulty,
   MAX_ROUND_DURATION_MS,
   MAX_ROUNDS_LIMIT,
   MIN_ROUND_DURATION_MS,
@@ -51,7 +54,7 @@ type Round = {
 type Phase = "lobby" | "guessing" | "reveal" | "final";
 
 export default class GuessTheSize extends GameServer<Player> {
-  persistKeys = ["players", "phase", "round", "roundNumber", "roundEndsAt", "maxRounds", "roundDurationMs"];
+  persistKeys = ["players", "phase", "round", "roundNumber", "roundEndsAt", "maxRounds", "roundDurationMs", "difficulty"];
 
   players = new Map<string, Player>();
   // Maps a live connection id to the stable player id that owns it, so a
@@ -64,6 +67,7 @@ export default class GuessTheSize extends GameServer<Player> {
   roundEndsAt = 0;
   maxRounds = DEFAULT_MAX_ROUNDS;
   roundDurationMs: number | null = DEFAULT_ROUND_DURATION_MS;
+  difficulty: Difficulty = DEFAULT_DIFFICULTY;
 
   onConnect(connection: Connection, ctx: ConnectionContext) {
     const url = new URL(ctx.request.url);
@@ -136,6 +140,7 @@ export default class GuessTheSize extends GameServer<Player> {
       length_m?: number;
       maxRounds?: number;
       roundDurationMs?: number | null;
+      difficulty?: string;
     };
     try {
       data = JSON.parse(message);
@@ -146,7 +151,7 @@ export default class GuessTheSize extends GameServer<Player> {
     if (data.type === "start") {
       this.startGame(connection);
     } else if (data.type === "settings") {
-      this.updateSettings(connection, data.maxRounds, data.roundDurationMs);
+      this.updateSettings(connection, data.maxRounds, data.roundDurationMs, data.difficulty);
     } else if (data.type === "guess" && typeof data.length_m === "number") {
       this.submitGuess(connection, data.length_m);
     } else if (data.type === "draft" && typeof data.length_m === "number") {
@@ -173,7 +178,7 @@ export default class GuessTheSize extends GameServer<Player> {
   // Only the host can tune the format, and only before anything's started —
   // once the tournament is running, mid-game changes would desync scores
   // that are already averaged against the old round count.
-  updateSettings(connection: Connection, maxRounds?: number, roundDurationMs?: number | null) {
+  updateSettings(connection: Connection, maxRounds?: number, roundDurationMs?: number | null, difficulty?: string) {
     const player = this.playerFor(connection);
     if (!player?.isHost) return;
     if (this.phase !== "lobby") return;
@@ -186,6 +191,7 @@ export default class GuessTheSize extends GameServer<Player> {
     } else if (typeof roundDurationMs === "number") {
       this.roundDurationMs = clamp(roundDurationMs, MIN_ROUND_DURATION_MS, MAX_ROUND_DURATION_MS);
     }
+    this.difficulty = DIFFICULTIES.find((d) => d === difficulty) ?? this.difficulty;
     this.broadcastPlayers();
   }
 
@@ -245,6 +251,7 @@ export default class GuessTheSize extends GameServer<Player> {
         },
         durationMs: this.roundDurationMs,
         endsAt: this.roundEndsAt || null,
+        difficulty: this.difficulty,
       })
     );
   }
@@ -415,6 +422,7 @@ export default class GuessTheSize extends GameServer<Player> {
           },
           durationMs: this.roundDurationMs,
           endsAt: this.roundEndsAt || null,
+          difficulty: this.difficulty,
           // So a page refresh keeps this player's own slider and lock.
           myGuess: player?.guess ?? player?.draft ?? null,
           locked: player ? player.guess !== null : false,
@@ -454,7 +462,7 @@ export default class GuessTheSize extends GameServer<Player> {
       JSON.stringify({
         type: "players",
         phase: this.phase,
-        settings: { maxRounds: this.maxRounds, roundDurationMs: this.roundDurationMs },
+        settings: { maxRounds: this.maxRounds, roundDurationMs: this.roundDurationMs, difficulty: this.difficulty },
         players: [...this.players.values()].map((p) => ({
           id: p.id,
           name: p.name,

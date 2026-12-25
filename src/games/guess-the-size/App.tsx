@@ -5,13 +5,13 @@ import { FinalView } from "./FinalView";
 import { GuessingView } from "./GuessingView";
 import { LobbyView } from "./LobbyView";
 import { RevealView } from "./RevealView";
-import { DEFAULT_MAX_ROUNDS, DEFAULT_ROUND_DURATION_MS } from "./rules";
+import { DEFAULT_DIFFICULTY, DEFAULT_MAX_ROUNDS, DEFAULT_ROUND_DURATION_MS } from "./rules";
 import type { Final, Phase, Player, Reveal, Round, ServerMessage, Settings } from "./types";
 
 export function App() {
   const [myId, setMyId] = useState<string | null>(null);
   const [players, setPlayers] = useState<Player[]>([]);
-  const { settings, fromServer: settingsFromServer, change: showSettings } = useHostSettings<Settings>({ maxRounds: DEFAULT_MAX_ROUNDS, roundDurationMs: DEFAULT_ROUND_DURATION_MS });
+  const { settings, fromServer: settingsFromServer, change: showSettings } = useHostSettings<Settings>({ maxRounds: DEFAULT_MAX_ROUNDS, roundDurationMs: DEFAULT_ROUND_DURATION_MS, difficulty: DEFAULT_DIFFICULTY });
   const [view, setView] = useState<Phase>("lobby");
   const [round, setRound] = useState<Round | null>(null);
   const [reveal, setReveal] = useState<Reveal | null>(null);
@@ -65,7 +65,7 @@ export function App() {
   // The host's own changes show right away; the server echoes them to everyone.
   function changeSettings(next: Settings) {
     showSettings(next);
-    send({ type: "settings", maxRounds: next.maxRounds, roundDurationMs: next.roundDurationMs });
+    send({ type: "settings", ...next });
   }
 
   if (view === "guessing" && round) {

@@ -12,6 +12,13 @@ export const MIN_ROUND_DURATION_MS = 10_000;
 export const MAX_ROUND_DURATION_MS = 120_000;
 export const DURATION_STEP_MS = 10_000;
 
+// Hardcore hides every size in meters while guessing, so the reference
+// object is all there is to go on. Scoring is the same for both.
+export type Difficulty = "normal" | "hardcore";
+export const DIFFICULTIES: Difficulty[] = ["normal", "hardcore"];
+export const DIFFICULTY_TITLES: Record<Difficulty, string> = { normal: "Normal", hardcore: "Hardcore" };
+export const DEFAULT_DIFFICULTY: Difficulty = "normal";
+
 // Max/min allowed size ratio between the two objects in a round. Keeping a
 // floor as well as the 5x ceiling avoids pairing two objects so close in
 // size that there's nothing interesting to guess.

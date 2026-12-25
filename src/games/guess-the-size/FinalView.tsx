@@ -1,7 +1,8 @@
 import { PlayTopbar, PlayView } from "../../shared/Play";
 import { Podium, ResultRow } from "../../shared/Results";
-import { NextGameCard, tournamentChips, type TournamentSettings } from "../../shared/TournamentSettings";
-import type { Final, Player } from "./types";
+import { NextGameCard, tournamentChips } from "../../shared/TournamentSettings";
+import { DIFFICULTY_TITLES } from "./rules";
+import type { Final, Player, Settings } from "./types";
 
 type Props = {
   room: string | null;
@@ -9,7 +10,7 @@ type Props = {
   players: Player[];
   myId: string | null;
   /** What a rematch would use, shown to the host with a way to change it. */
-  settings: TournamentSettings;
+  settings: Settings;
   send: (message: object) => void;
 };
 
@@ -35,7 +36,7 @@ export function FinalView({ room, final, players, myId, settings, send }: Props)
       cta={
         me?.isHost ? (
           <div className="play-cta-stack">
-            <NextGameCard chips={tournamentChips(settings)} onChange={() => send({ type: "back-to-lobby" })} />
+            <NextGameCard chips={[DIFFICULTY_TITLES[settings.difficulty], ...tournamentChips(settings)]} onChange={() => send({ type: "back-to-lobby" })} />
             <div className="play-cta-row">{buttons}</div>
           </div>
         ) : (

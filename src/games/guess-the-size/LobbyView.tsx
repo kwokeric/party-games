@@ -1,9 +1,9 @@
 import { useRef } from "react";
 import { Lobby } from "../../shared/Lobby";
-import { durationOptions, TournamentSettingsPanel, TournamentSettingsSummary } from "../../shared/TournamentSettings";
+import { durationOptions, formatDuration, TournamentSettingsPanel } from "../../shared/TournamentSettings";
 import { useSvgText } from "../../shared/useSvgText";
 import { ObjectVisual, useFixedSize } from "./drawing";
-import { DURATION_STEP_MS, MAX_ROUND_DURATION_MS, MAX_ROUNDS_LIMIT, MIN_ROUND_DURATION_MS, MIN_ROUNDS } from "./rules";
+import { DIFFICULTIES, DIFFICULTY_TITLES, DURATION_STEP_MS, MAX_ROUND_DURATION_MS, MAX_ROUNDS_LIMIT, MIN_ROUND_DURATION_MS, MIN_ROUNDS } from "./rules";
 import type { Player, Settings } from "./types";
 
 type Props = {
@@ -31,19 +31,39 @@ export function LobbyView({ room, players, myId, settings, send, changeSettings 
           <li>One object is shown at its real size — that's your reference.</li>
           <li>Drag to resize the other object to what you think its real size is.</li>
           <li>Closest guess wins the round!</li>
+          <li>On Hardcore, no sizes are shown in meters until the results.</li>
         </>
       }
       settings={
         amHost ? (
           <TournamentSettingsPanel
             settings={settings}
-            changeSettings={changeSettings}
+            changeSettings={(next) => changeSettings({ ...settings, ...next })}
             minRounds={MIN_ROUNDS}
             maxRounds={MAX_ROUNDS_LIMIT}
             durations={DURATION_OPTIONS}
-          />
+          >
+            <div className="lobby-settings-row">
+              <span className="lobby-settings-label">Difficulty</span>
+              <div className="gts-seg" role="group" aria-label="Difficulty">
+                {DIFFICULTIES.map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    className={d === settings.difficulty ? "is-selected" : undefined}
+                    aria-pressed={d === settings.difficulty}
+                    onClick={() => changeSettings({ ...settings, difficulty: d })}
+                  >
+                    {DIFFICULTY_TITLES[d]}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </TournamentSettingsPanel>
         ) : (
-          <TournamentSettingsSummary settings={settings} />
+          <p id="lobby-settings-summary" className="lobby-settings-summary">
+            {DIFFICULTY_TITLES[settings.difficulty]} · {settings.maxRounds} rounds · {formatDuration(settings.roundDurationMs)} per round
+          </p>
         )
       }
       players={players}

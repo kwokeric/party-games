@@ -1,3 +1,5 @@
+import type { Difficulty } from "./rules";
+
 export type Axis = "width" | "height";
 
 /** An object as the client sees it. The true size of object B is withheld until the reveal. */
@@ -18,7 +20,7 @@ export type Player = {
   ready: boolean;
 };
 
-export type Settings = { maxRounds: number; roundDurationMs: number | null };
+export type Settings = { maxRounds: number; roundDurationMs: number | null; difficulty: Difficulty };
 
 export type Phase = "lobby" | "guessing" | "reveal" | "final";
 
@@ -29,6 +31,7 @@ export type Round = {
   objectB: GameObject;
   durationMs: number | null;
   endsAt: number | null;
+  difficulty: Difficulty;
   /** This player's own slider and lock, sent when they reconnect mid-round. */
   myGuess?: number | null;
   locked?: boolean;

@@ -31,6 +31,7 @@ const MIN_FIT_ZOOM = 0.02;
 export function GuessingView({ connection, round, players, guessRef }: Props) {
   const { room, send, status } = connection;
   const { objectA, objectB } = round;
+  const hardcore = round.difficulty === "hardcore";
   const [submitted, setSubmitted] = useState(round.locked ?? false);
   const [readout, setReadout] = useState(() => formatMeters(guessRef.current));
   const [dragging, setDragging] = useState(false);
@@ -250,7 +251,15 @@ export function GuessingView({ connection, round, players, guessRef }: Props) {
 
       <section className="play-card gts-question">
         <p className="gts-question-ref">
-          Reference: {article(objectA.name)} <strong>{objectA.name}</strong> is <strong>{formatMeters(objectA.length_m)}</strong>.
+          {hardcore ? (
+            <>
+              Your only reference is {article(objectA.name)} <strong>{objectA.name}</strong>.
+            </>
+          ) : (
+            <>
+              Reference: {article(objectA.name)} <strong>{objectA.name}</strong> is <strong>{formatMeters(objectA.length_m)}</strong>.
+            </>
+          )}
         </p>
         <h2 className="gts-question-title">
           How big is {article(objectB.name)} <span className="gts-accent">{objectB.name}</span>?
@@ -289,8 +298,8 @@ export function GuessingView({ connection, round, players, guessRef }: Props) {
 
         <div className="guess-toolbar">
           <div className="gts-readout">
-            <span>Your guess</span>
-            <strong>{readout}</strong>
+            <span>{hardcore ? "Hardcore" : "Your guess"}</span>
+            <strong>{hardcore ? "Judge by eye" : readout}</strong>
           </div>
           <span className="zoom-controls">
             <button type="button" aria-label="Zoom out" onClick={zoomOut}>
