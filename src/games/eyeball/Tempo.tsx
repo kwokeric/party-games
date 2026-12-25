@@ -4,10 +4,9 @@ import { beatMs, tappedBpm, type Answer, type TempoSpec } from "./rules";
 import { INK, Prompt, Stage, type PlayProps } from "./parts";
 import type { Result } from "./types";
 
-type Step = "idle" | "listen" | "tap" | "done";
+type Step = "idle" | "watch" | "tap" | "done";
 
-// The first beat waits this long after Start, so the sound and the flash
-// have time to line up.
+// The first beat waits this long after Start, so nobody misses it.
 const LEAD_MS = 400;
 
 export function TempoPlay({ spec, locked, submit, setNote }: PlayProps<TempoSpec>) {
@@ -19,34 +18,23 @@ export function TempoPlay({ spec, locked, submit, setNote }: PlayProps<TempoSpec
   const [lit, setLit] = useState(0);
   const [taps, setTaps] = useState<number[]>([]);
   const timers = useRef<number[]>([]);
-  const audio = useRef<AudioContext | null>(null);
 
   useEffect(
     () => () => {
       timers.current.forEach((t) => window.clearTimeout(t));
-      void audio.current?.close();
     },
     []
   );
 
   useEffect(() => {
-    if (step === "idle") setNote("Turn your sound on if you can");
-    else if (step === "listen") setNote("Listen… you take over after beat 8");
+    if (step === "idle") setNote("Press Start when you're ready");
+    else if (step === "watch") setNote(`Watch… you take over after beat ${spec.beats}`);
     else if (step === "tap") setNote(`Keep the beat: ${taps.length} of ${spec.taps} taps`);
     else setNote(null);
-  }, [step, taps.length, spec.taps, setNote]);
+  }, [step, taps.length, spec.beats, spec.taps, setNote]);
 
-  // Start is a tap, which is also what lets a phone play sound.
   function start() {
-    setStep("listen");
-    try {
-      const ctx = new AudioContext();
-      audio.current = ctx;
-      const t0 = ctx.currentTime + LEAD_MS / 1000;
-      for (let i = 0; i < played; i++) click(ctx, t0 + (i * beat) / 1000, i === 0);
-    } catch {
-      // No sound on this phone: the flashes still keep time.
-    }
+    setStep("watch");
     for (let i = 0; i < played; i++) {
       timers.current.push(window.setTimeout(() => setLit(i + 1), LEAD_MS + i * beat));
     }
@@ -64,15 +52,15 @@ export function TempoPlay({ spec, locked, submit, setNote }: PlayProps<TempoSpec
     }
   }
 
-  if (step === "idle" || step === "listen") {
+  if (step === "idle" || step === "watch") {
     return (
       <>
-        <Prompt kicker="Tempo" title="Feel the beat" sub={`${spec.beats} beats with a click and a flash. ${guided ? `Tap along for ${guided} more, then keep going on your own.` : "Then it goes quiet and you keep tapping at the same speed."}`} />
+        <Prompt kicker="Tempo" title="Feel the beat" sub={`${spec.beats} flashes on the beat. ${guided ? `Tap along for ${guided} more, then keep going on your own.` : "Then the flashing stops and you keep tapping at the same speed."}`} />
         <Stage>
           {step === "idle" ? (
             <div className="eb-center">
               <button type="button" className="eb-big-btn" onClick={start}>
-                Start listening
+                Start
               </button>
             </div>
           ) : (
@@ -90,7 +78,7 @@ export function TempoPlay({ spec, locked, submit, setNote }: PlayProps<TempoSpec
 
   return (
     <>
-      <Prompt kicker="Tempo" title={step === "done" ? "Got it" : "Keep the beat going"} sub={step === "done" ? "Waiting for everyone else…" : guided ? `Tap ${spec.taps} times. The beat helps with the first ${guided}.` : `No sound now. Tap ${spec.taps} times at the same speed.`} />
+      <Prompt kicker="Tempo" title={step === "done" ? "Got it" : "Keep the beat going"} sub={step === "done" ? "Waiting for everyone else…" : guided ? `Tap ${spec.taps} times. The beat helps with the first ${guided}.` : `No more flashes. Tap ${spec.taps} times at the same speed.`} />
       <Stage dark>
         <div className="eb-center eb-tap-area">
           <button type="button" className="eb-tap-btn" disabled={step !== "tap"} onPointerDown={tap}>
@@ -103,18 +91,6 @@ export function TempoPlay({ spec, locked, submit, setNote }: PlayProps<TempoSpec
       </Stage>
     </>
   );
-}
-
-function click(ctx: AudioContext, at: number, accent: boolean) {
-  const osc = ctx.createOscillator();
-  const gain = ctx.createGain();
-  osc.frequency.value = accent ? 1320 : 880;
-  gain.gain.setValueAtTime(0.0001, at);
-  gain.gain.exponentialRampToValueAtTime(0.5, at + 0.005);
-  gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.08);
-  osc.connect(gain).connect(ctx.destination);
-  osc.start(at);
-  osc.stop(at + 0.1);
 }
 
 function Beats({ count, on, dark }: { count: number; on: number; dark?: boolean }) {

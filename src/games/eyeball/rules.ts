@@ -31,7 +31,7 @@ export const ZERO_SCORE_AT: Record<Kind, number> = {
 
 /**
  * How long each round lasts on the server, from the moment it starts.
- * It covers the part players watch or listen to, plus time to answer.
+ * It covers the part players watch, plus time to answer.
  */
 export const ROUND_MS: Record<Kind, number> = {
   count: 25_000,
@@ -130,7 +130,7 @@ export type TrackSpec = {
   flightMs: number;
 };
 
-/** 8 beats to listen to, then 4 taps to keep going. The beat plays on for the first `guided` taps. */
+/** 8 beats to watch, then 4 taps to keep going. The beat plays on for the first `guided` taps. */
 export type TempoSpec = { kind: "tempo"; bpm: number; beats: number; taps: number; guided?: number };
 
 /** A line from start to end, in a 1 × 1 box, to split at target (0 to 1 from start). With a guide, halfway is marked. */

@@ -329,9 +329,19 @@
   color: #ffffff;
 }
 
+/* One flash per beat, fading before the next. The flash is the only cue,
+   so with reduced motion it keeps the color and drops the pop. */
 .eb-pulse.is-on {
-  background: var(--pv-accent);
-  animation: eb-beat 0.25s ease-out;
+  color: var(--pv-accent);
+  animation: eb-flash 0.35s ease-out, eb-beat 0.25s ease-out;
+}
+
+@keyframes eb-flash {
+  0%,
+  30% {
+    background: var(--pv-accent);
+    color: #ffffff;
+  }
 }
 
 @keyframes eb-beat {
@@ -475,9 +485,12 @@
 
 @media (prefers-reduced-motion: reduce) {
   .eb-get-ready b,
-  .eb-pulse.is-on,
   .countdown-ring.urgent {
     animation: none;
+  }
+
+  .eb-pulse.is-on {
+    animation: eb-flash 0.35s ease-out;
   }
 }
 
