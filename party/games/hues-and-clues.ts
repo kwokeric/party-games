@@ -63,7 +63,7 @@ function cellKey(cell: Cell): string {
 }
 
 export default class HuesAndClues extends GameServer<Player> {
-  persistKeys = ["players", "phase", "guessDurationMs", "playerOrder", "turnIndex", "cardOptions", "targetCell", "guessOrder", "guessTurnIndex", "guessRound", "occupiedCells", "roundEndsAt", "clue1", "clue2", "guesses1", "guesses2", "lastReveal"];
+  persistKeys = ["players", "phase", "guessDurationMs", "playerOrder", "turnIndex", "cardOptions", "targetCell", "guessOrder", "guessTurnIndex", "guessRound", "occupiedCells", "roundEndsAt", "clue1", "clue2", "guesses1", "guesses2", "lastReveal", "draftCard", "draftClue", "draftGuess"];
 
   players = new Map<string, Player>();
   // Maps a live connection id to the stable player id that owns it, so a
@@ -97,6 +97,13 @@ export default class HuesAndClues extends GameServer<Player> {
   occupiedCells = new Map<string, string>();
 
   roundEndsAt = 0;
+
+  // What the player whose step it is has on screen but hasn't sent yet: the
+  // card they tapped, the clue they've typed, or the pin they've placed.
+  // Used if their time runs out.
+  draftCard: number | null = null;
+  draftClue = "";
+  draftGuess: Cell | null = null;
 
   // The current round's reveal message, kept so a player who refreshes
   // during the reveal sees it (and its Continue button) again instead of
@@ -206,6 +213,8 @@ export default class HuesAndClues extends GameServer<Player> {
       this.submitClue2(connection, data.text);
     } else if (data.type === "submit-guess" && typeof data.col === "number" && typeof data.row === "number") {
       this.submitGuess(connection, { col: data.col, row: data.row });
+    } else if (data.type === "draft") {
+      this.saveDraft(connection, data);
     } else if (data.type === "back-to-lobby") {
       this.backToLobby(connection);
     }
@@ -273,6 +282,9 @@ export default class HuesAndClues extends GameServer<Player> {
   async beginTurn() {
     this.phase = "turn";
     this.cardOptions = pickCardOptions();
+    this.draftCard = null;
+    this.draftClue = "";
+    this.draftGuess = null;
     this.targetCell = null;
     this.clue1 = "";
     this.clue2 = "";
@@ -342,6 +354,19 @@ export default class HuesAndClues extends GameServer<Player> {
     this.beginGuessing(2);
   }
 
+  saveDraft(connection: Connection, data: { index?: unknown; text?: unknown; col?: unknown; row?: unknown }) {
+    const playerId = this.playerFor(connection)?.id;
+    if (!playerId) return;
+    if (this.phase === "guessing") {
+      const cell = { col: data.col, row: data.row };
+      if (playerId === this.guessOrder[this.guessTurnIndex] && isValidCell(cell)) this.draftGuess = cell;
+      return;
+    }
+    if ((this.phase !== "turn" && this.phase !== "clue2") || playerId !== this.clueGiverId()) return;
+    if (typeof data.index === "number") this.draftCard = data.index;
+    if (typeof data.text === "string") this.draftClue = data.text.slice(0, 100);
+  }
+
   async beginGuessing(round: GuessRound) {
     this.phase = "guessing";
     this.guessRound = round;
@@ -352,6 +377,7 @@ export default class HuesAndClues extends GameServer<Player> {
   // Advances to whoever's turn it is now; once the whole guessOrder has
   // gone, either moves on to the second clue or resolves the reveal.
   async startGuesserTurn() {
+    this.draftGuess = null;
     if (this.guessTurnIndex >= this.guessOrder.length) {
       if (this.guessRound === 1) {
         await this.beginClue2();
@@ -391,6 +417,7 @@ export default class HuesAndClues extends GameServer<Player> {
 
   async beginClue2() {
     this.phase = "clue2";
+    this.draftClue = "";
     this.roundEndsAt = Date.now() + CLUE2_DURATION_MS;
     await this.ctx.storage.setAlarm(this.roundEndsAt);
 
@@ -409,6 +436,8 @@ export default class HuesAndClues extends GameServer<Player> {
       totalRounds: this.playerOrder.length,
       isClueGiver: forPlayerId === this.clueGiverId(),
       clue1: this.clue1,
+      // Their own color again, in case they refreshed or ran out of time.
+      target: forPlayerId === this.clueGiverId() ? this.targetCell : undefined,
       // Where everyone's first guesses landed, to steer the second clue.
       round1Pins: this.pinsForRound(1),
       durationMs: CLUE2_DURATION_MS,
@@ -456,18 +485,22 @@ export default class HuesAndClues extends GameServer<Player> {
     if (this.phase !== "guessing") return;
     const playerId = this.playerFor(connection)?.id;
     if (!playerId || playerId !== this.guessOrder[this.guessTurnIndex]) return;
-    if (!isValidCell(cell)) return;
+    if (!isValidCell(cell) || !this.placeGuess(playerId, cell)) return;
 
+    this.guessTurnIndex += 1;
+    this.startGuesserTurn();
+  }
+
+  /** Puts a pin down for this guess round, unless someone else holds the cell. */
+  placeGuess(playerId: string, cell: Cell): boolean {
     const key = cellKey(cell);
     const owner = this.occupiedCells.get(key);
-    if (owner && owner !== playerId) return;
+    if (owner && owner !== playerId) return false;
 
     this.occupiedCells.set(key, playerId);
     const map = this.guessRound === 1 ? this.guesses1 : this.guesses2;
     map.set(playerId, cell);
-
-    this.guessTurnIndex += 1;
-    this.startGuesserTurn();
+    return true;
   }
 
   async onAlarm() {
@@ -476,30 +509,34 @@ export default class HuesAndClues extends GameServer<Player> {
     else if (this.phase === "guessing") await this.forceSkipGuesser();
   }
 
-  // The clue-giver ran out of time — fall back to a random one of their
-  // own card options (or no clue) rather than softlocking the round.
+  // The clue-giver ran out of time — use the card and clue they had on
+  // screen, or else a random one of their own card options (or no clue) rather than softlocking the round.
   async forceResolveTurn() {
     if (!this.targetCell) {
-      this.targetCell = this.cardOptions[Math.floor(Math.random() * this.cardOptions.length)] ?? randomCell();
+      const picked = this.draftCard === null ? undefined : this.cardOptions[this.draftCard];
+      this.targetCell = picked ?? this.cardOptions[Math.floor(Math.random() * this.cardOptions.length)] ?? randomCell();
     }
-    if (!this.clue1) this.clue1 = "(no clue)";
+    if (!this.clue1) this.clue1 = sanitizeClue(this.draftClue, 1);
     await this.beginGuessing(1);
   }
 
   async forceResolveClue2() {
-    if (!this.clue2) this.clue2 = "(no clue)";
+    if (!this.clue2) this.clue2 = sanitizeClue(this.draftClue, 2);
     await this.beginGuessing(2);
   }
 
-  // Whoever's turn it was just gets skipped — same safety net as every
+  // Whoever's turn it was keeps the pin they'd placed but not locked in; with
+  // none, they just get skipped — same safety net as every
   // other alarm in this game, just scoped to one player's turn instead of
   // the whole round.
   async forceSkipGuesser() {
+    const guesserId = this.guessOrder[this.guessTurnIndex];
     // The no-limit absent-guesser alarm only skips someone still gone.
     if (!this.guessDurationMs) {
       const guesser = this.players.get(this.guessOrder[this.guessTurnIndex] ?? "");
       if (guesser?.connected) return;
     }
+    if (guesserId && this.draftGuess) this.placeGuess(guesserId, this.draftGuess);
     this.guessTurnIndex += 1;
     await this.startGuesserTurn();
   }

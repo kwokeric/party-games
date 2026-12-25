@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ConnectionStatus, CountdownRing, CtaNote, PlayTopbar, PlayView, RoundTrack } from "../../shared/Play";
 import type { GameConnection } from "../../shared/useGameConnection";
 import { AnglePlay } from "./Angle";
@@ -32,10 +32,20 @@ export function PlayingView({ connection, round, players }: Props) {
   const submit = useCallback(
     (value: Answer) => {
       setLocked(true);
-      send({ type: "answer", value });
+      send({ type: "answer", value, round: round.roundNumber });
     },
-    [send]
+    [send, round.roundNumber]
   );
+
+  // The server keeps what's on screen, and counts it if time runs out
+  // before it's locked in. Nothing is sent until there's something to
+  // send, so a reload doesn't wipe what the server already has.
+  const sentDraft = useRef(false);
+  useEffect(() => {
+    if (locked || (draft === null && !sentDraft.current)) return;
+    sentDraft.current = true;
+    send({ type: "draft", value: draft, round: round.roundNumber });
+  }, [draft, locked, send, round.roundNumber]);
 
   const answeredCount = players.filter((p) => p.answered).length;
   const play = { locked, setDraft, submit, setNote };

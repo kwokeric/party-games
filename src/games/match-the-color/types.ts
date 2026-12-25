@@ -22,6 +22,8 @@ export type Round = {
   endsAt: number | null;
   /** This player's color to start from: their own random start, or where they'd got to before reconnecting. */
   start: Hsb | null;
+  /** This player already locked in (they reloaded mid-round). */
+  locked?: boolean;
 };
 
 export type Result = Hsb & { id: string; name: string; score: number };

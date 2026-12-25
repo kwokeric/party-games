@@ -106,6 +106,7 @@ export default class ClueCrew extends GameServer<Player> {
     "currentTeam",
     "clue",
     "clueHistory",
+    "clueDraft",
     "guessesLeft",
     "guessesMade",
     "suggestions",
@@ -135,6 +136,8 @@ export default class ClueCrew extends GameServer<Player> {
   currentTeam: Team = "blue";
   clue: Clue | null = null;
   clueHistory: Clue[] = [];
+  // What the clue-giver has typed but not sent. Given if time runs out.
+  clueDraft: { word: unknown; count: unknown } | null = null;
   guessesLeft = 0;
   guessesMade = 0;
   // Each guesser's suggested card this turn, by player id.
@@ -223,6 +226,8 @@ export default class ClueCrew extends GameServer<Player> {
         return this.start(connection);
       case "give-clue":
         return this.giveClue(connection, data.word, data.count);
+      case "draft-clue":
+        return this.saveClueDraft(connection, data.word, data.count);
       case "suggest":
         return this.suggest(connection, data.index);
       case "guess":
@@ -376,6 +381,7 @@ export default class ClueCrew extends GameServer<Player> {
     this.phase = "clue";
     this.currentTeam = team;
     this.clue = null;
+    this.clueDraft = null;
     this.guessesLeft = 0;
     this.guessesMade = 0;
     this.suggestions = new Map();
@@ -387,10 +393,21 @@ export default class ClueCrew extends GameServer<Player> {
     const player = this.playerFor(connection);
     if (!player || this.phase !== "clue") return;
     if (this.gameClueGivers[this.currentTeam] !== player.id) return;
-    if (typeof word !== "string" || clueProblem(word, this.board, this.found)) return;
-    if (typeof count !== "number" || !Number.isInteger(count) || count < MIN_CLUE_COUNT || count > MAX_CLUE_COUNT) return;
+    await this.acceptClue(player.id, word, count);
+  }
 
-    this.clue = { team: this.currentTeam, word: word.trim().toUpperCase(), count, by: player.id };
+  saveClueDraft(connection: Connection, word: unknown, count: unknown) {
+    const player = this.playerFor(connection);
+    if (!player || this.phase !== "clue" || this.gameClueGivers[this.currentTeam] !== player.id) return;
+    this.clueDraft = typeof word === "string" && word.length <= 60 ? { word, count } : null;
+  }
+
+  /** Moves on to guessing if the clue is allowed; returns whether it was. */
+  async acceptClue(by: string, word: unknown, count: unknown): Promise<boolean> {
+    if (typeof word !== "string" || clueProblem(word, this.board, this.found)) return false;
+    if (typeof count !== "number" || !Number.isInteger(count) || count < MIN_CLUE_COUNT || count > MAX_CLUE_COUNT) return false;
+
+    this.clue = { team: this.currentTeam, word: word.trim().toUpperCase(), count, by };
     this.clueHistory.push(this.clue);
     this.phase = "guessing";
     this.guessesLeft = guessesAllowed(count);
@@ -398,6 +415,7 @@ export default class ClueCrew extends GameServer<Player> {
     this.suggestions = new Map();
     await this.startStepTimer();
     this.broadcastState();
+    return true;
   }
 
   // A guesser points at a card for their team to see; null (or the same
@@ -531,10 +549,16 @@ export default class ClueCrew extends GameServer<Player> {
   }
 
   // Time ran out (or, with no limit, the step was abandoned): the clue
-  // step passes the turn without a clue, and guessing ends the turn.
+  // step gives whatever clue was typed, or passes the turn if there's none
+  // that's allowed, and guessing ends the turn. A suggested card is never
+  // guessed for the team: it's only a suggestion, and could be the trap.
   async onAlarm() {
     if (this.phase !== "clue" && this.phase !== "guessing") return;
     if (!this.roundEndsAt && !this.stepIsAbandoned()) return;
+    const giver = this.gameClueGivers[this.currentTeam];
+    if (this.phase === "clue" && this.roundEndsAt && giver && this.clueDraft) {
+      if (await this.acceptClue(giver, this.clueDraft.word, this.clueDraft.count)) return;
+    }
     await this.beginClue(otherTeam(this.currentTeam));
   }
 

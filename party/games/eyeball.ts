@@ -32,6 +32,9 @@ type Player = {
   name: string;
   isHost: boolean;
   answer: Answer | null;
+  // What they have on screen but haven't locked in. Counts as their answer
+  // if time runs out.
+  draft?: Answer | null;
   ready: boolean;
   totalScore: number;
   roundScores: number[];
@@ -112,15 +115,22 @@ export default class Eyeball extends GameServer<Player> {
 
   onMessage(connection: Connection, message: WSMessage) {
     if (typeof message !== "string") return;
-    let data: { type?: string; value?: unknown; settings?: unknown };
+    let data: { type?: string; value?: unknown; round?: unknown; settings?: unknown };
     try {
       data = JSON.parse(message);
     } catch {
       return;
     }
 
+    // An answer that was stuck on a dropped connection until the next round.
+    const stale = typeof data.round === "number" && data.round !== this.roundNumber;
+
     if (data.type === "start") this.startGame(connection);
-    else if (data.type === "answer") this.submitAnswer(connection, data.value);
+    else if (data.type === "answer") {
+      if (!stale) this.submitAnswer(connection, data.value);
+    } else if (data.type === "draft") {
+      if (!stale) this.saveDraft(connection, data.value);
+    }
     else if (data.type === "ready") this.handleReady(connection);
     else if (data.type === "settings") this.updateSettings(connection, data.settings);
     else if (data.type === "back-to-lobby") this.backToLobby(connection);
@@ -160,6 +170,7 @@ export default class Eyeball extends GameServer<Player> {
     this.results = [];
     for (const p of this.players.values()) {
       p.answer = null;
+      p.draft = null;
       p.ready = false;
       p.totalScore = 0;
       p.roundScores = [];
@@ -194,11 +205,12 @@ export default class Eyeball extends GameServer<Player> {
     this.roundEndsAt = Date.now() + ROUND_MS[kind];
     for (const p of this.players.values()) {
       p.answer = null;
+      p.draft = null;
       p.ready = false;
     }
 
     // The alarm, not any one phone, ends the round: whoever hasn't
-    // answered by then simply scores nothing.
+    // locked in by then is scored on their draft, or nothing without one.
     await this.ctx.storage.setAlarm(this.roundEndsAt);
     this.broadcastRoundStart();
     this.broadcastPlayers();
@@ -236,6 +248,13 @@ export default class Eyeball extends GameServer<Player> {
     this.checkAllAnswered();
   }
 
+  // Silent: not locked in, so nobody is told. null takes a draft back.
+  saveDraft(connection: Connection, value: unknown) {
+    if (this.phase !== "playing" || !this.spec) return;
+    const player = this.playerFor(connection);
+    if (player && player.answer == null) player.draft = value === null ? null : cleanAnswer(this.spec, value);
+  }
+
   // No need to wait out the clock once everyone still here has answered.
   checkAllAnswered() {
     if (this.phase !== "playing") return;
@@ -251,6 +270,9 @@ export default class Eyeball extends GameServer<Player> {
   async reveal() {
     const spec = this.spec;
     if (!spec || this.phase !== "playing") return;
+
+    // Out of time: whatever they had on screen is their answer.
+    for (const p of this.players.values()) p.answer ??= p.draft ?? null;
 
     // Scores first, and only then the move to "reveal": if anything here
     // failed, the round would still be open and could end again, instead

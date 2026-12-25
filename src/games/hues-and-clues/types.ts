@@ -36,6 +36,8 @@ export type Clue2 = {
   totalRounds: number;
   isClueGiver: boolean;
   clue1: string;
+  /** The clue-giver's own color; only they get it. */
+  target?: Cell | null;
   round1Pins: Pin[];
   durationMs: number;
   endsAt: number;

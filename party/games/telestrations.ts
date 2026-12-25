@@ -52,7 +52,7 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 export default class Telestrations extends GameServer<Player> {
-  persistKeys = ["players", "phase", "roundDurationMs", "difficulty", "playerOrder", "chains", "round", "roundEndsAt", "submittedIds", "drafts"];
+  persistKeys = ["players", "phase", "roundDurationMs", "difficulty", "playerOrder", "chains", "round", "roundEndsAt", "submittedIds", "drafts", "guessDrafts"];
 
   players = new Map<string, Player>();
   // Maps a live connection id to the stable player id that owns it, so a
@@ -80,6 +80,8 @@ export default class Telestrations extends GameServer<Player> {
   // this alarm fires regardless — so the alarm-driven placeholder below
   // falls back to the latest draft instead of a blank canvas.
   drafts = new Map<string, Point[][]>();
+  // The same for a guess round: what each player has typed so far.
+  guessDrafts = new Map<string, string>();
 
   onConnect(connection: Connection, ctx: ConnectionContext) {
     const url = new URL(ctx.request.url);
@@ -155,6 +157,7 @@ export default class Telestrations extends GameServer<Player> {
       type?: string;
       text?: string;
       strokes?: unknown;
+      round?: number;
       roundDurationMs?: number;
       difficulty?: string;
     };
@@ -164,6 +167,11 @@ export default class Telestrations extends GameServer<Player> {
       return;
     }
 
+    // A page also submits as its countdown hits zero, which can arrive just
+    // after the alarm already moved everyone on. It must not count as (a
+    // blank) entry for the new round; the draft covered the old one.
+    const stale = typeof data.round === "number" && data.round !== this.round;
+
     if (data.type === "start") {
       this.startGame(connection);
     } else if (data.type === "settings") {
@@ -171,9 +179,9 @@ export default class Telestrations extends GameServer<Player> {
     } else if (data.type === "ready") {
       this.handleReady(connection);
     } else if (data.type === "submit") {
-      this.submitEntry(connection, data);
+      if (!stale) this.submitEntry(connection, data);
     } else if (data.type === "draft") {
-      this.saveDraft(connection, data.strokes);
+      if (!stale) this.saveDraft(connection, data);
     } else if (data.type === "reset") {
       this.resetToLobby(connection);
     } else if (data.type === "back-to-lobby") {
@@ -227,6 +235,7 @@ export default class Telestrations extends GameServer<Player> {
     this.phase = "playing";
     this.submittedIds = new Set();
     this.drafts = new Map();
+    this.guessDrafts = new Map();
     for (const p of this.players.values()) p.submitted = false;
     this.roundEndsAt = Date.now() + this.roundDurationMs;
     await this.ctx.storage.setAlarm(this.roundEndsAt);
@@ -309,15 +318,18 @@ export default class Telestrations extends GameServer<Player> {
     this.checkAllSubmitted();
   }
 
-  // Lightweight, silent update of what a player has drawn so far this
+  // Lightweight, silent update of what a player has drawn or typed so far this
   // round — not a submission (doesn't mark them as submitted, doesn't
   // broadcast). Purely a safety net for resolveRound's placeholder below.
-  saveDraft(connection: Connection, strokes: unknown) {
+  saveDraft(connection: Connection, data: { text?: unknown; strokes?: unknown }) {
     if (this.phase !== "playing") return;
-    if (this.roundKind(this.round) !== "draw") return;
     const player = this.playerFor(connection);
     if (!player || this.submittedIds.has(player.id)) return;
-    this.drafts.set(player.id, sanitizeStrokes(strokes));
+    if (this.roundKind(this.round) === "draw") {
+      if (data.strokes !== undefined) this.drafts.set(player.id, sanitizeStrokes(data.strokes));
+    } else if (typeof data.text === "string") {
+      this.guessDrafts.set(player.id, data.text.trim().slice(0, 140));
+    }
   }
 
   // Checked against the frozen seat list, not however many players are
@@ -342,8 +354,8 @@ export default class Telestrations extends GameServer<Player> {
     await this.ctx.storage.deleteAlarm();
 
     // Anyone who never explicitly submitted (AFK, disconnected, backgrounded
-    // tab, or just too slow) gets whatever they'd drawn so far instead of a
-    // blank canvas — only an actually-blank draft (or no draft at all)
+    // tab, or just too slow) gets whatever they'd drawn or typed so far instead
+    // of a blank — only an actually-blank draft (or no draft at all)
     // falls back to an empty drawing.
     const kind = this.roundKind(this.round);
     for (const id of this.playerOrder) {
@@ -351,7 +363,7 @@ export default class Telestrations extends GameServer<Player> {
       const chainIndex = this.chainIndexFor(id, this.round);
       if (chainIndex === null) continue;
       this.chains[chainIndex].entries[this.round] =
-        kind === "draw" ? { type: "drawing", strokes: this.drafts.get(id) ?? [] } : { type: "text", text: "(no answer)" };
+        kind === "draw" ? { type: "drawing", strokes: this.drafts.get(id) ?? [] } : { type: "text", text: this.guessDrafts.get(id) || "(no answer)" };
     }
 
     const totalRounds = this.playerOrder.length - 1;

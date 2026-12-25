@@ -49,6 +49,8 @@ export function GuessingView({ table, connection, turn }: Props) {
     const taken = [...turn.round1Pins, ...turn.round2Pins].some((p) => p.col === cell.col && p.row === cell.row && p.id !== myId);
     if (taken) return;
     setPick({ turnIndex: turn.turnIndex, cell, locked: false });
+    // Counts as the guess if time runs out before it's locked in.
+    send({ type: "draft", col: cell.col, row: cell.row });
   }
 
   function lock() {

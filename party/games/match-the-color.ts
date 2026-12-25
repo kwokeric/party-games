@@ -252,6 +252,7 @@ export default class MatchTheColor extends GameServer<Player> {
         durationMs: this.roundDurationMs,
         endsAt: this.roundEndsAt || null,
         start: player?.color ?? null,
+        locked: player?.locked ?? false,
       })
     );
   }

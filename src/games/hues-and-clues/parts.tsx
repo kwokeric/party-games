@@ -63,7 +63,11 @@ export function useClue(send: (message: object) => void, type: "submit-clue" | "
         aria-label={ariaLabel}
         value={text}
         disabled={sent}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value);
+          // Used as the clue if time runs out before it's sent.
+          send({ type: "draft", text: e.target.value });
+        }}
       />
       <span>{hint}</span>
     </label>

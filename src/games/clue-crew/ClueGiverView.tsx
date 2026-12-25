@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CtaNote, PlayView } from "../../shared/Play";
 import type { GameConnection } from "../../shared/useGameConnection";
 import { Board, KeyLegend } from "./Board";
@@ -23,7 +23,7 @@ export function ClueGiverView({ table, connection, game, team }: Props) {
   // The score pills show whose turn it is.
   const subtitle = `You give ${TEAM_NAMES[team]}'s clues`;
   const giving = myTurn && game.phase === "clue";
-  const form = useClueForm(table, game, team);
+  const form = useClueForm(table, game, team, giving);
 
   let cta;
   if (giving) {
@@ -68,7 +68,7 @@ function WatchingNote({ table, game, team }: { table: Table; game: Game; team: T
 }
 
 /** The clue box and the number stepper, checked as they're typed. */
-function useClueForm(table: Table, game: Game, team: Team) {
+function useClueForm(table: Table, game: Game, team: Team, giving: boolean) {
   const [word, setWord] = useState("");
   const [count, setCount] = useState(1);
   const [sent, setSent] = useState(false);
@@ -79,6 +79,16 @@ function useClueForm(table: Table, game: Game, team: Team) {
   const maxCount = Math.max(MIN_CLUE_COUNT, Math.min(MAX_CLUE_COUNT, game.wordsLeft[team]));
   const shownCount = Math.min(count, maxCount);
   const ready = !sent && problem === null;
+
+  // The server gives whatever is typed here if time runs out first. Nothing
+  // is sent until they type, so a reload doesn't wipe what it already has.
+  const { send } = table;
+  const typed = useRef(false);
+  useEffect(() => {
+    if (!giving || sent || (!word && !typed.current)) return;
+    typed.current = true;
+    send({ type: "draft-clue", word: word.trim(), count: shownCount });
+  }, [giving, sent, word, shownCount, send]);
 
   function submit() {
     if (!ready) return;

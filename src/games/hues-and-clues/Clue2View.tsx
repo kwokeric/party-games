@@ -10,13 +10,15 @@ type Props = {
   table: Table;
   connection: GameConnection;
   clue2: Clue2;
-  /** The clue-giver's color (null for everyone else, or after a refresh). */
   pickedCard: Cell | null;
 };
 
 // Everyone sees where the first guesses landed; the clue-giver also sees
 // their own color, to steer the second clue.
-export function Clue2View({ table, connection, clue2, pickedCard }: Props) {
+export function Clue2View({ table, connection, clue2, pickedCard: picked }: Props) {
+  // The clue-giver's color. The server's copy covers a refresh, or a card
+  // that was only chosen when time ran out.
+  const pickedCard = clue2.target ?? picked;
   const clue = useClue(table.send, "submit-clue2");
   const giver = clue2.isClueGiver;
   const markers: Marker[] = clue2.round1Pins.map((pin) => ({

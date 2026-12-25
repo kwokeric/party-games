@@ -18,9 +18,12 @@ export function PlayingView({ connection, round, players }: Props) {
   const { room, send, status } = connection;
   // The server picks each player's start, so it already has this color.
   const [color, setColor] = useState<Hsb>(round.start ?? FALLBACK_START);
-  const [locked, setLocked] = useState(false);
-  // Rex stops walking once this player locks in or time runs out.
+  const [locked, setLocked] = useState(round.locked ?? false);
+  // Rex stops walking once this player locks in or time runs out. The
+  // server scores the last color it was sent, so the sliders stop too:
+  // what's on screen at zero is what counts.
   const [timeUp, setTimeUp] = useState(false);
+  const stopped = locked || timeUp;
 
   // Dragging a slider shouldn't scroll the page instead, so the page
   // stays put for the whole round.
@@ -30,14 +33,14 @@ export function PlayingView({ connection, round, players }: Props) {
   }, []);
 
   function change(patch: Partial<Hsb>) {
-    if (locked) return;
+    if (stopped) return;
     const next = { ...color, ...patch };
     setColor(next);
     send({ type: "color", ...next });
   }
 
   function lock() {
-    if (locked) return;
+    if (stopped) return;
     setLocked(true);
     send({ type: "lock" });
   }
@@ -52,8 +55,8 @@ export function PlayingView({ connection, round, players }: Props) {
       cta={
         <>
           {locked && <CtaNote strong="Locked in" text="Waiting for everyone else…" />}
-          <button className="play-btn" type="button" disabled={locked} onClick={lock}>
-            {locked ? "Locked in" : "Lock it in"}
+          <button className="play-btn" type="button" disabled={stopped} onClick={lock}>
+            {stopped ? "Locked in" : "Lock it in"}
           </button>
         </>
       }
@@ -83,15 +86,15 @@ export function PlayingView({ connection, round, players }: Props) {
         <div id="playing-stage" className="playing-stage" style={stageStyle}>
           <div className="stage-texture" />
           <div className="ground" />
-          <Walker id="walker-chameleon" color={color} stopped={locked || timeUp} />
+          <Walker id="walker-chameleon" color={color} stopped={stopped} />
           <span className="mtc-stage-tag">Blend Rex in</span>
         </div>
       </section>
 
       <section className="play-card sliders">
-        <Slider id="hue-slider" label="Hue" max={360} value={color.h} unit="°" disabled={locked} onChange={(h) => change({ h })} />
-        <Slider id="sat-slider" label="Saturation" max={100} value={color.s} unit="%" disabled={locked} style={satStyle} onChange={(s) => change({ s })} />
-        <Slider id="bri-slider" label="Brightness" max={100} value={color.b} unit="%" disabled={locked} style={briStyle} onChange={(b) => change({ b })} />
+        <Slider id="hue-slider" label="Hue" max={360} value={color.h} unit="°" disabled={stopped} onChange={(h) => change({ h })} />
+        <Slider id="sat-slider" label="Saturation" max={100} value={color.s} unit="%" disabled={stopped} style={satStyle} onChange={(s) => change({ s })} />
+        <Slider id="bri-slider" label="Brightness" max={100} value={color.b} unit="%" disabled={stopped} style={briStyle} onChange={(b) => change({ b })} />
       </section>
     </PlayView>
   );

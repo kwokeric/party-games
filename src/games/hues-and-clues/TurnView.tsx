@@ -35,10 +35,10 @@ export function TurnView({ table, connection, turn, pickedCard, pickCard }: Prop
     );
   }
   if (pickedCard) return <GiveClue table={table} topbar={topbar} card={pickedCard} />;
-  return <PickCard topbar={topbar} cards={turn.cardOptions ?? []} pickCard={pickCard} />;
+  return <PickCard table={table} topbar={topbar} cards={turn.cardOptions ?? []} pickCard={pickCard} />;
 }
 
-function PickCard({ topbar, cards, pickCard }: { topbar: ReactNode; cards: Cell[]; pickCard: (index: number) => void }) {
+function PickCard({ table, topbar, cards, pickCard }: { table: Table; topbar: ReactNode; cards: Cell[]; pickCard: (index: number) => void }) {
   const [selected, setSelected] = useState<number | null>(null);
   const cell = selected === null ? null : cards[selected];
   return (
@@ -67,7 +67,11 @@ function PickCard({ topbar, cards, pickCard }: { topbar: ReactNode; cards: Cell[
               className={"hc-card" + (i === selected ? " selected" : "")}
               aria-label={cellLabel(card)}
               style={{ background: cellColor(card) }}
-              onClick={() => setSelected(i)}
+              onClick={() => {
+                setSelected(i);
+                // Used if time runs out before they confirm it.
+                table.send({ type: "draft", index: i });
+              }}
             >
               <span className="check">✓</span>
             </button>

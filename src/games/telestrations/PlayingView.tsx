@@ -32,7 +32,7 @@ export function PlayingView({ connection, round, players }: Props) {
       // that beats this tab's own auto-submit (a backgrounded tab, a slow
       // network) still has real strokes to fall back on.
       onChange: (state) => {
-        send({ type: "draft", strokes: state.strokes });
+        send({ type: "draft", strokes: state.strokes, round: round.round });
         setCanvasEmpty(state.strokes.length === 0);
       },
     });
@@ -41,7 +41,7 @@ export function PlayingView({ connection, round, players }: Props) {
       drawing.destroy();
       drawingRef.current = null;
     };
-  }, [isDraw, submitted, send]);
+  }, [isDraw, submitted, send, round.round]);
 
   // Shared by the button and the countdown hitting zero. A click needs
   // something to send; once time's up, whatever is on the canvas or in the
@@ -50,11 +50,11 @@ export function PlayingView({ connection, round, players }: Props) {
   function submit(force: boolean) {
     if (submitted) return;
     if (isDraw) {
-      send({ type: "submit", strokes: drawingRef.current?.getStrokes() ?? [] });
+      send({ type: "submit", strokes: drawingRef.current?.getStrokes() ?? [], round: round.round });
     } else {
       const text = guess.trim();
       if (!text && !force) return;
-      send({ type: "submit", text });
+      send({ type: "submit", text, round: round.round });
     }
     setSubmitted(true);
   }
@@ -146,7 +146,11 @@ export function PlayingView({ connection, round, players }: Props) {
             spellCheck={false}
             value={guess}
             disabled={submitted}
-            onChange={(e) => setGuess(e.target.value)}
+            onChange={(e) => {
+              setGuess(e.target.value);
+              // Like a drawing's draft: counts if time runs out first.
+              send({ type: "draft", text: e.target.value, round: round.round });
+            }}
           />
         </section>
       )}
