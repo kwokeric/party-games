@@ -404,6 +404,21 @@
   color: var(--lb-ink-soft);
 }
 
+/* Every option shares one grid cell with only the current one visible, so
+   the text is always as tall as its longest option (see StableText). */
+.lobby-view .lobby-stable-text {
+  display: grid;
+}
+
+.lobby-view .lobby-stable-text > span {
+  grid-area: 1 / 1;
+  visibility: hidden;
+}
+
+.lobby-view .lobby-stable-text > .is-current {
+  visibility: visible;
+}
+
 .lobby-view .lobby-settings-summary,
 .lobby-view #lobby-settings-summary {
   margin: -12px 0 0;

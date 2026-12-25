@@ -1,9 +1,10 @@
 import { useRef } from "react";
 import { Lobby } from "../../shared/Lobby";
+import { StableText } from "../../shared/StableText";
 import { durationOptions, formatDuration, TournamentSettingsPanel } from "../../shared/TournamentSettings";
 import { useSvgText } from "../../shared/useSvgText";
 import { ObjectVisual, useFixedSize } from "./drawing";
-import { DIFFICULTIES, DIFFICULTY_TITLES, DURATION_STEP_MS, MAX_ROUND_DURATION_MS, MAX_ROUNDS_LIMIT, MIN_ROUND_DURATION_MS, MIN_ROUNDS } from "./rules";
+import { DIFFICULTIES, DIFFICULTY_TITLES, DURATION_STEP_MS, MAX_ROUND_DURATION_MS, MAX_ROUNDS_LIMIT, MIN_ROUND_DURATION_MS, MIN_ROUNDS, type Difficulty } from "./rules";
 import type { Player, Settings } from "./types";
 
 type Props = {
@@ -13,6 +14,11 @@ type Props = {
   settings: Settings;
   send: (message: object) => void;
   changeSettings: (next: Settings) => void;
+};
+
+const DIFFICULTY_SUBS: Record<Difficulty, string> = {
+  normal: "Sizes are shown in meters",
+  hardcore: "No meters, judge by eye",
 };
 
 export function LobbyView({ room, players, myId, settings, send, changeSettings }: Props) {
@@ -46,9 +52,7 @@ export function LobbyView({ room, players, myId, settings, send, changeSettings 
             <div className="lobby-settings-row">
               <div>
                 <span className="lobby-settings-label">Difficulty</span>
-                <div className="gts-set-sub">
-                  {settings.difficulty === "normal" ? "Sizes are shown in meters" : "No meters, judge by eye"}
-                </div>
+                <StableText className="gts-set-sub" options={DIFFICULTY_SUBS} current={settings.difficulty} />
               </div>
               <div className="gts-seg" role="group" aria-label="Difficulty">
                 {DIFFICULTIES.map((d) => (

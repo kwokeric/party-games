@@ -1,5 +1,6 @@
 import { Lobby } from "../../shared/Lobby";
-import { DIFFICULTIES, DIFFICULTY_TITLES, KINDS, KIND_TITLES, MAX_ROUNDS, MIN_ROUNDS, type Kind, type Settings } from "./rules";
+import { StableText } from "../../shared/StableText";
+import { DIFFICULTIES, DIFFICULTY_TITLES, KINDS, KIND_TITLES, MAX_ROUNDS, MIN_ROUNDS, type Difficulty, type Kind, type Settings } from "./rules";
 import type { Player } from "./types";
 
 type Props = {
@@ -74,6 +75,11 @@ export function LobbyView({ room, players, myId, settings, send, changeSettings 
   );
 }
 
+const DIFFICULTY_SUBS: Record<Difficulty, string> = {
+  normal: "More to go on in every minigame",
+  hardcore: "Quick flashes and no help",
+};
+
 function SettingsPanel({ settings, changeSettings }: Pick<Props, "settings" | "changeSettings">) {
   const { kinds, rounds, difficulty } = settings;
   const allOn = kinds.length === KINDS.length;
@@ -95,7 +101,7 @@ function SettingsPanel({ settings, changeSettings }: Pick<Props, "settings" | "c
       <div className="eb-set-row">
         <div>
           <div className="eb-set-label">Difficulty</div>
-          <div className="eb-set-sub">{difficulty === "normal" ? "More to go on in every minigame" : "Quick flashes and no help"}</div>
+          <StableText className="eb-set-sub" options={DIFFICULTY_SUBS} current={difficulty} />
         </div>
         <div className="eb-seg" role="group" aria-label="Difficulty">
           {DIFFICULTIES.map((d) => (
