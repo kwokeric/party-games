@@ -122,6 +122,14 @@
   cursor: crosshair;
 }
 
+/* Narrower on short phones, so the canvas and its buttons fit. */
+@media (max-width: 720px) {
+  .play-view .tele-canvas.is-drawable {
+    width: min(100%, max(240px, calc((100dvh - 350px) * 4 / 3)));
+    align-self: center;
+  }
+}
+
 .play-view .tele-toolbar {
   display: flex;
   justify-content: flex-end;

@@ -95,7 +95,7 @@
 .guessing-stage {
   /* Shorter on short phones, so the drag handle isn't hidden behind the
      pinned button. */
-  height: clamp(200px, calc(100svh - 325px), 340px);
+  height: clamp(170px, calc(100svh - 430px), 340px);
   border-radius: 16px;
   background: #f3efe7;
 }

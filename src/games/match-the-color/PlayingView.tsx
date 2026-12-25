@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { ConnectionStatus, CountdownRing, CtaNote, PlayTopbar, PlayView, RoundTrack } from "../../shared/Play";
+import { useNoScroll } from "../../shared/useNoScroll";
 import type { GameConnection } from "../../shared/useGameConnection";
 import { Walker } from "./Chameleon";
 import { rgbCss, type Hsb } from "./rules";
@@ -25,12 +26,7 @@ export function PlayingView({ connection, round, players }: Props) {
   const [timeUp, setTimeUp] = useState(false);
   const stopped = locked || timeUp;
 
-  // Dragging a slider shouldn't scroll the page instead, so the page
-  // stays put for the whole round.
-  useEffect(() => {
-    document.documentElement.classList.add("mtc-no-scroll");
-    return () => document.documentElement.classList.remove("mtc-no-scroll");
-  }, []);
+  useNoScroll();
 
   function change(patch: Partial<Hsb>) {
     if (stopped) return;

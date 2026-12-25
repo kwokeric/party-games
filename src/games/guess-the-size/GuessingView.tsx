@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type R
 import { Avatar } from "../../shared/Avatar";
 import { ConnectionStatus, CountdownRing, CtaNote, PlayTopbar, PlayView } from "../../shared/Play";
 import type { GameConnection } from "../../shared/useGameConnection";
+import { useNoScroll } from "../../shared/useNoScroll";
 import { useSvgText } from "../../shared/useSvgText";
 import { applySize, article, formatMeters, ObjectVisual } from "./drawing";
 import type { Player, Round } from "./types";
@@ -32,6 +33,7 @@ export function GuessingView({ connection, round, players, guessRef }: Props) {
   const { room, send, status } = connection;
   const { objectA, objectB } = round;
   const hardcore = round.difficulty === "hardcore";
+  useNoScroll();
   const [submitted, setSubmitted] = useState(round.locked ?? false);
   const [readout, setReadout] = useState(() => formatMeters(guessRef.current));
   const [dragging, setDragging] = useState(false);

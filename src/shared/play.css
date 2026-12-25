@@ -42,6 +42,18 @@
   gap: 10px;
 }
 
+/* No scrolling at all while a screen with something to drag is up (see
+   useNoScroll). From 721px the action isn't pinned, so the page can scroll. */
+@media (max-width: 720px) {
+  html.play-no-scroll,
+  html.play-no-scroll body {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: none;
+  }
+}
+
 /* --- Header ------------------------------------------------------------- */
 
 .play-view .play-topbar {
@@ -645,4 +657,21 @@
   background: #d6d2c9;
   box-shadow: none;
   cursor: default;
+}
+
+/* Short phones, on a screen that shouldn't scroll (see useNoScroll):
+   everything a little tighter, so it fits. */
+@media (max-width: 720px) and (max-height: 600px) {
+  html.play-fit .play-view .play-shell {
+    padding-top: 8px;
+    gap: 8px;
+  }
+
+  html.play-fit .play-view .play-cta {
+    padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
+  }
+
+  html.play-fit .play-view .play-btn {
+    height: 48px;
+  }
 }

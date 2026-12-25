@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { PlayView } from "../../shared/Play";
 import type { GameConnection } from "../../shared/useGameConnection";
+import { useNoScroll } from "../../shared/useNoScroll";
 import type { Table } from "./App";
 import { Board, cellLabel, initialOf, type Marker } from "./Board";
 import { Note, PlayerAvatar, Topbar } from "./parts";
@@ -18,6 +19,7 @@ type Props = {
 // nobody may take a cell someone else already holds.
 export function GuessingView({ table, connection, turn }: Props) {
   const { myId, clueGiverId, send } = table;
+  useNoScroll();
   // This player's pick, for the turn it was made on.
   const [pick, setPick] = useState<{ turnIndex: number; cell: Cell; locked: boolean } | null>(null);
   const mine = pick?.turnIndex === turn.turnIndex ? pick : null;

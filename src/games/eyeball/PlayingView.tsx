@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ConnectionStatus, CountdownRing, CtaNote, PlayTopbar, PlayView, RoundTrack } from "../../shared/Play";
 import type { GameConnection } from "../../shared/useGameConnection";
+import { useNoScroll } from "../../shared/useNoScroll";
 import { AnglePlay } from "./Angle";
 import { ClockPlay } from "./Clock";
 import { CountPlay } from "./Count";
@@ -24,10 +25,7 @@ export function PlayingView({ connection, round, players }: Props) {
   const [note, setNote] = useState<string | null>(null);
 
   // Dragging an arm, a pin or a ring shouldn't scroll the page instead.
-  useEffect(() => {
-    document.documentElement.classList.add("eb-no-scroll");
-    return () => document.documentElement.classList.remove("eb-no-scroll");
-  }, []);
+  useNoScroll();
 
   const submit = useCallback(
     (value: Answer) => {

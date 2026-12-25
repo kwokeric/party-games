@@ -3,6 +3,7 @@ import { Avatar } from "../../shared/Avatar";
 import { ConnectionStatus, CtaNote, PlayTopbar, PlayView } from "../../shared/Play";
 import { useCountdown } from "../../shared/useCountdown";
 import type { GameConnection } from "../../shared/useGameConnection";
+import { useNoScroll } from "../../shared/useNoScroll";
 import { attachDrawingCanvas, type DrawingCanvas } from "./drawing";
 import { StrokesCanvas } from "./StrokesCanvas";
 import type { Player, Round } from "./types";
@@ -16,6 +17,8 @@ type Props = {
 export function PlayingView({ connection, round, players }: Props) {
   const { room, send, status } = connection;
   const isDraw = round.kind === "draw";
+  // Not while guessing: the keyboard needs the page to be able to move.
+  useNoScroll(isDraw);
   const [submitted, setSubmitted] = useState(false);
   const [guess, setGuess] = useState("");
   const [canvasEmpty, setCanvasEmpty] = useState(true);
