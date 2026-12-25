@@ -1138,5 +1138,205 @@
     "axis": "width",
     "category": "object",
     "source": "https://bulbapedia.bulbagarden.net/wiki/Pok%C3%A9_Ball"
+  },
+  {
+    "id": "soccer-goal",
+    "name": "Soccer Goal",
+    "length_m": 7.32,
+    "measured": "width between posts (24 ft, full-size)",
+    "svg": "objects/soccer-goal.svg",
+    "axis": "width",
+    "category": "sports",
+    "source": "https://en.wikipedia.org/wiki/Goal_(sports)"
+  },
+  {
+    "id": "tennis-racket",
+    "name": "Tennis Racket",
+    "length_m": 0.685,
+    "measured": "full length (27 in adult racket)",
+    "svg": "objects/tennis-racket.svg",
+    "axis": "height",
+    "category": "sports",
+    "source": "https://en.wikipedia.org/wiki/Racket_(sports_equipment)"
+  },
+  {
+    "id": "baseball-bat",
+    "name": "Baseball Bat",
+    "length_m": 0.84,
+    "measured": "full length (33 in, a common adult size)",
+    "svg": "objects/baseball-bat.svg",
+    "axis": "height",
+    "category": "sports",
+    "source": "https://en.wikipedia.org/wiki/Baseball_bat"
+  },
+  {
+    "id": "american-football",
+    "name": "American Football",
+    "length_m": 0.283,
+    "measured": "long axis (NFL, 11-11.25 in, midpoint used)",
+    "svg": "objects/american-football.svg",
+    "axis": "width",
+    "category": "sports",
+    "source": "https://operations.nfl.com/media/4693/2020-nfl-rulebook.pdf"
+  },
+  {
+    "id": "bicycle",
+    "name": "Road Bike",
+    "length_m": 1.7,
+    "measured": "overall length including tires",
+    "svg": "objects/bicycle.svg",
+    "axis": "width",
+    "category": "vehicle",
+    "source": "https://bikeinsights.com/bikes/6723092da6be58001a6c0672-backroads-next-generation-performance-road-bike"
+  },
+  {
+    "id": "titanic",
+    "name": "Titanic",
+    "length_m": 269.1,
+    "measured": "overall length",
+    "svg": "objects/titanic.svg",
+    "axis": "width",
+    "category": "vehicle",
+    "source": "https://en.wikipedia.org/wiki/Titanic"
+  },
+  {
+    "id": "saturn-v",
+    "name": "Saturn V Rocket",
+    "length_m": 110.6,
+    "measured": "full height with Apollo spacecraft",
+    "svg": "objects/saturn-v.svg",
+    "axis": "height",
+    "category": "vehicle",
+    "source": "https://en.wikipedia.org/wiki/Saturn_V"
+  },
+  {
+    "id": "great-pyramid",
+    "name": "Great Pyramid of Giza",
+    "length_m": 138.5,
+    "measured": "current height (146.6m originally)",
+    "svg": "objects/great-pyramid.svg",
+    "axis": "height",
+    "category": "landmark",
+    "source": "https://en.wikipedia.org/wiki/Great_Pyramid_of_Giza"
+  },
+  {
+    "id": "big-ben",
+    "name": "Big Ben",
+    "length_m": 96.3,
+    "measured": "full height of the Elizabeth Tower (316 ft)",
+    "svg": "objects/big-ben.svg",
+    "axis": "height",
+    "category": "landmark",
+    "source": "https://en.wikipedia.org/wiki/Big_Ben"
+  },
+  {
+    "id": "haliade-x",
+    "name": "Offshore Wind Turbine",
+    "length_m": 260,
+    "measured": "height to blade tip (GE Haliade-X 12 MW)",
+    "svg": "objects/haliade-x.svg",
+    "axis": "height",
+    "category": "object",
+    "source": "https://www.ge.com/news/press-releases/ge-renewable-energy-unveils-the-first-haliade-x-12-mw-the-worlds-most-powerful"
+  },
+  {
+    "id": "saguaro",
+    "name": "Saguaro Cactus",
+    "length_m": 12,
+    "measured": "height of a tall adult (40 ft)",
+    "svg": "objects/saguaro.svg",
+    "axis": "height",
+    "category": "nature",
+    "source": "https://en.wikipedia.org/wiki/Saguaro"
+  },
+  {
+    "id": "pineapple",
+    "name": "Pineapple",
+    "length_m": 0.3,
+    "measured": "height including crown (approximate)",
+    "svg": "objects/pineapple.svg",
+    "axis": "height",
+    "category": "food",
+    "source": "https://sean-reid.github.io/bananas-for-scale/thing/pineapple/"
+  },
+  {
+    "id": "banana",
+    "name": "Banana",
+    "length_m": 0.19,
+    "measured": "length (approximate, Cavendish, 15-25cm range)",
+    "svg": "objects/banana.svg",
+    "axis": "width",
+    "category": "food",
+    "source": "https://bananatower.pages.dev/banana/dimensions"
+  },
+  {
+    "id": "wine-bottle",
+    "name": "Wine Bottle",
+    "length_m": 0.3,
+    "measured": "height (standard 750ml)",
+    "svg": "objects/wine-bottle.svg",
+    "axis": "height",
+    "category": "food",
+    "source": "https://www.dimensions.com/element/wine-bottle-750-ml-standard"
+  },
+  {
+    "id": "toilet",
+    "name": "Toilet",
+    "length_m": 0.724,
+    "measured": "height to top of tank (TOTO Drake)",
+    "svg": "objects/toilet.svg",
+    "axis": "height",
+    "category": "object",
+    "source": "https://www.dimensions.com/element/toto-drake-two-piece-toilet"
+  },
+  {
+    "id": "stop-sign",
+    "name": "Stop Sign",
+    "length_m": 0.762,
+    "measured": "width across flats (US standard, 30 in)",
+    "svg": "objects/stop-sign.svg",
+    "axis": "width",
+    "category": "object",
+    "source": "https://en.wikipedia.org/wiki/Stop_sign"
+  },
+  {
+    "id": "game-boy",
+    "name": "Game Boy (Original)",
+    "length_m": 0.148,
+    "measured": "height",
+    "svg": "objects/game-boy.svg",
+    "axis": "height",
+    "category": "object",
+    "source": "https://en.wikipedia.org/wiki/Game_Boy"
+  },
+  {
+    "id": "lego-brick",
+    "name": "Lego Brick (2x4)",
+    "length_m": 0.0318,
+    "measured": "length of the long side",
+    "svg": "objects/lego-brick.svg",
+    "axis": "width",
+    "category": "object",
+    "source": "https://brickfact.com/blog/guidebooks/lego-brick-dimensions"
+  },
+  {
+    "id": "credit-card",
+    "name": "Credit Card",
+    "length_m": 0.0856,
+    "measured": "width (ISO/IEC 7810 ID-1)",
+    "svg": "objects/credit-card.svg",
+    "axis": "width",
+    "category": "object",
+    "source": "https://en.wikipedia.org/wiki/ISO/IEC_7810"
+  },
+  {
+    "id": "pencil",
+    "name": "Pencil",
+    "length_m": 0.19,
+    "measured": "full length (new, unsharpened size)",
+    "svg": "objects/pencil.svg",
+    "axis": "width",
+    "category": "object",
+    "source": "https://en.wikipedia.org/wiki/Pencil"
   }
 ]
