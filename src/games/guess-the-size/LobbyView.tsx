@@ -44,7 +44,12 @@ export function LobbyView({ room, players, myId, settings, send, changeSettings 
             durations={DURATION_OPTIONS}
           >
             <div className="lobby-settings-row">
-              <span className="lobby-settings-label">Difficulty</span>
+              <div>
+                <span className="lobby-settings-label">Difficulty</span>
+                <div className="gts-set-sub">
+                  {settings.difficulty === "normal" ? "Sizes are shown in meters" : "No meters, judge by eye"}
+                </div>
+              </div>
               <div className="gts-seg" role="group" aria-label="Difficulty">
                 {DIFFICULTIES.map((d) => (
                   <button

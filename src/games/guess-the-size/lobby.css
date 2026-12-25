@@ -438,6 +438,13 @@
   background: rgba(213, 96, 98, 0.1);
 }
 
+.gts-set-sub {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--lb-ink-soft);
+}
+
 .gts-seg {
   flex: none;
   display: flex;
