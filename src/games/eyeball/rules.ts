@@ -108,9 +108,10 @@ export type CountSpec = { kind: "count"; dots: Point[]; flashMs: number };
 
 /**
  * An angle in degrees (0 to 359) to make, opening counterclockwise from a
- * flat line pointing right. With guides, the quarter turns are drawn in.
+ * flat line pointing right. The blue arm starts at `start`, the same for
+ * everyone. With guides, the quarter turns are drawn in.
  */
-export type AngleSpec = { kind: "angle"; target: number; guides?: boolean };
+export type AngleSpec = { kind: "angle"; target: number; start: number; guides?: boolean };
 
 /**
  * A ball thrown in a room TRACK_W wide and TRACK_H tall, with walls on
@@ -211,13 +212,21 @@ export function makeCount(random: Random = Math.random, difficulty: Difficulty =
 
 /* ---------------- Angle ---------------- */
 
+/** The arm starts at least this far from the target, so it gives nothing away... */
+export const ANGLE_START_OFF = 40;
+/** ...and this far from the gray line, so both can be seen. */
+export const ANGLE_START_CLEAR = 20;
+
 export function makeAngle(random: Random = Math.random, difficulty: Difficulty = "hardcore"): AngleSpec {
   let target = 0;
   // Anywhere round the circle, but not on or right next to a quarter turn
   // (0, 90, 180, 270), which everyone knows by eye.
   do target = intBetween(random, 1, 359);
   while (target % 90 < 6 || target % 90 > 84);
-  return difficulty === "normal" ? { kind: "angle", target, guides: true } : { kind: "angle", target };
+  let start = 0;
+  do start = intBetween(random, ANGLE_START_CLEAR, 360 - ANGLE_START_CLEAR);
+  while (angleDiff(start, target) < ANGLE_START_OFF);
+  return difficulty === "normal" ? { kind: "angle", target, start, guides: true } : { kind: "angle", target, start };
 }
 
 /** How far apart two directions are, in degrees (0 to 180). */

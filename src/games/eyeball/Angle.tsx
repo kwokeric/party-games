@@ -15,11 +15,12 @@ function Arm({ deg, len = ARM, color, width }: { deg: number; len?: number; colo
 
 export function AnglePlay({ spec, locked, setDraft, setNote }: PlayProps<AngleSpec>) {
   // How far the arm is open, counterclockwise from the gray line. null
-  // until the player first drags it, so nobody locks in by accident.
+  // until the player first drags it from where it starts, so nobody locks
+  // in (or scores) without having a go.
   const [open, setOpen] = useState<number | null>(null);
 
   useEffect(() => {
-    setNote(open === null ? "Drag to open the angle" : null);
+    setNote(open === null ? "Drag the blue line" : null);
     setDraft(open);
   }, [open, setDraft, setNote]);
 
@@ -28,7 +29,8 @@ export function AnglePlay({ spec, locked, setDraft, setNote }: PlayProps<AngleSp
     setOpen(Math.round(((deg % 360) + 360) % 360));
   }, locked);
 
-  const shown = open ?? 0;
+  // A round from before arms had a starting spot has none.
+  const shown = open ?? spec.start ?? 90;
   const [hx, hy] = polar(C, C, shown, ARM - 20);
   return (
     <>
@@ -37,15 +39,10 @@ export function AnglePlay({ spec, locked, setDraft, setNote }: PlayProps<AngleSp
         <svg className="eb-svg eb-drag" viewBox="0 0 1000 1000" role="img" aria-label={`Drag to make ${spec.target} degrees`} {...drag}>
           {spec.guides && <QuarterTurns />}
           <Arm deg={0} color={SOFT} width={22} />
-          {/* No arm until the first drag, so it doesn't hide the gray line. */}
-          {open !== null && (
-            <>
-              <path d={arcPath(C, C, 0, shown, 110)} fill="none" stroke="#bcd3fa" strokeWidth="10" />
-              <Arm deg={shown} len={ARM - 20} color={ACCENT} width={22} />
-              <circle cx={hx} cy={hy} r="52" fill="#ffffff" stroke={ACCENT} strokeWidth="14" />
-            </>
-          )}
           <CounterclockwiseHint base={0} />
+          <path d={arcPath(C, C, 0, shown, 110)} fill="none" stroke="#bcd3fa" strokeWidth="10" />
+          <Arm deg={shown} len={ARM - 20} color={ACCENT} width={22} />
+          <circle cx={hx} cy={hy} r="52" fill="#ffffff" stroke={ACCENT} strokeWidth="14" />
           <circle cx={C} cy={C} r="22" fill={INK} />
         </svg>
       </Stage>

@@ -12,6 +12,8 @@ import {
   LAUNCH_MIN,
   MAX_ROUNDS,
   TRACK_H,
+  ANGLE_START_CLEAR,
+  ANGLE_START_OFF,
   angleDiff,
   answerError,
   cleanAnswer,
@@ -81,6 +83,15 @@ describe("count", () => {
 });
 
 describe("angle", () => {
+  it("starts the arm somewhere random, clear of the target and the gray line", () => {
+    const rounds = Array.from({ length: 300 }, (_, i) => makeAngle(seeded(i + 1)));
+    for (const { target, start } of rounds) {
+      expect(angleDiff(start, target)).toBeGreaterThanOrEqual(ANGLE_START_OFF);
+      expect(angleDiff(start, 0)).toBeGreaterThanOrEqual(ANGLE_START_CLEAR);
+    }
+    expect(new Set(rounds.map((r) => r.start)).size).toBeGreaterThan(100);
+  });
+
   it("asks for any angle round the circle except near a quarter turn", () => {
     const targets = Array.from({ length: 300 }, (_, i) => makeAngle(seeded(i + 1)).target);
     for (const t of targets) {
