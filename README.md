@@ -1,6 +1,6 @@
 ## 🎈 party-games
 
-**[Play it live →](https://party-games.ericc-kwok.workers.dev/)**
+**[Play it live →](https://easyparty.games/)**
 
 Real-time multiplayer party games that run in the browser. One person
 hosts a room on their phone, shares a four-letter code, and everyone else

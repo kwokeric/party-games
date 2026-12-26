@@ -3,6 +3,10 @@
   "name": "party-games",
   "main": "party/index.ts",
   "compatibility_date": "2026-09-08",
+  // The public address. workers_dev keeps the original workers.dev link
+  // working too; without it, adding a route would turn that link off.
+  "routes": [{ "pattern": "easyparty.games", "custom_domain": true }],
+  "workers_dev": true,
   // Static pages are built by Vite (see vite.config.ts): public/ is copied
   // as-is and React pages in src/ are bundled into dist/client. Use
   // `npm run dev` / `npm run deploy` rather than wrangler directly; the
