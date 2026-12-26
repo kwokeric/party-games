@@ -1,3 +1,4 @@
+import { ChangeGame } from "../../shared/ChangeGame";
 import { PlayTopbar, PlayView } from "../../shared/Play";
 import { NextGameCard } from "../../shared/TournamentSettings";
 import { countCaught } from "./rules";
@@ -45,22 +46,19 @@ export function ResultsView({ room, state, results, table, send }: Props) {
 
   return (
     <PlayView
-      className={amHost ? "has-tall-cta" : undefined}
       cta={
         amHost ? (
-          <div className="play-cta-stack">
-            <NextGameCard chips={nextGame} onChange={() => send({ type: "reset" })} />
-            <div className="play-cta-row">
-              <button
-                className="play-btn"
-                type="button"
-                disabled={connectedCount < state.minPlayers || connectedCount > state.maxPlayers}
-                onClick={() => send({ type: "play-again" })}
-              >
-                Play again
-              </button>
-            </div>
-          </div>
+          <>
+            <ChangeGame gameId="imposter" players={state.players} className="play-btn play-change-btn" />
+            <button
+              className="play-btn"
+              type="button"
+              disabled={connectedCount < state.minPlayers || connectedCount > state.maxPlayers}
+              onClick={() => send({ type: "play-again" })}
+            >
+              Play again
+            </button>
+          </>
         ) : (
           <p className="play-cta-note">
             <strong>Round over</strong>
@@ -109,6 +107,8 @@ export function ResultsView({ room, state, results, table, send }: Props) {
       {history.map((vote, i) => (
         <VoteTally key={i} table={table} title={history.length > 1 ? `Vote ${i + 1}` : "Votes"} vote={vote} imposterIds={imposterIds} />
       ))}
+
+      {amHost && <NextGameCard chips={nextGame} onChange={() => send({ type: "reset" })} />}
     </PlayView>
   );
 }

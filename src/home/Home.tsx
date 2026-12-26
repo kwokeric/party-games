@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { GAMES } from "../shared/games";
+import { GAMES, gameUrl, playersLabel } from "../shared/games";
 import { useCodeBoxes } from "./CodeBoxes";
 
 // The landing page: join a room by its code, or host a new one of any game.
@@ -21,12 +21,6 @@ function saveName(name: string) {
   try {
     localStorage.setItem(NAME_KEY, name.trim());
   } catch {}
-}
-
-/** The game page's URL, carrying the room and (if typed) the player's name. */
-function gameUrl(path: string, code: string, name: string, host: boolean) {
-  const trimmed = name.trim().toUpperCase();
-  return `${path}?room=${code}${host ? "&host=1" : ""}${trimmed ? `&name=${encodeURIComponent(trimmed)}` : ""}`;
 }
 
 export function Home() {
@@ -179,7 +173,7 @@ export function Home() {
                   />
                   <div className="game-info">
                     <h3>{game.title}</h3>
-                    <span className="game-players">{game.badge.replace("Players", "players")}</span>
+                    <span className="game-players">{playersLabel(game)}</span>
                     <p>{game.description}</p>
                   </div>
                   <button

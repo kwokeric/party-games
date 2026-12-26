@@ -520,9 +520,8 @@
   gap: 10px;
 }
 
-/* A bar with a row of its own above the buttons (the final screen's Next
-   game card for the host): stack them, and leave the cards above enough
-   room to scroll clear of the taller bar. */
+/* The final screen's bar for the host: Change game beside Play again,
+   with a note above them if the game has one. */
 .play-view .play-cta-stack {
   flex: 1;
   min-width: 0;
@@ -536,14 +535,22 @@
   gap: 10px;
 }
 
-.play-view.has-tall-cta .play-shell {
-  padding-bottom: 200px;
+.play-view .play-btn.play-change-btn {
+  padding: 0 8px;
+  border: 2px solid var(--pv-ink);
+  background: #ffffff;
+  color: var(--pv-ink);
+  box-shadow: 0 4px 0 var(--pv-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 17px;
+  white-space: nowrap;
 }
 
-@media (min-width: 721px) {
-  .play-view.has-tall-cta .play-shell {
-    padding-bottom: 6px;
-  }
+.play-view .play-btn.play-change-btn:active {
+  box-shadow: 0 2px 0 var(--pv-ink);
 }
 
 .play-view .play-next-game {
@@ -551,9 +558,9 @@
   align-items: center;
   gap: 10px;
   padding: 8px 8px 8px 12px;
-  border: 1px solid var(--pv-field-line);
+  border: 1px solid var(--pv-line);
   border-radius: 16px;
-  background: var(--pv-field);
+  background: #ffffff;
 }
 
 .play-view .play-next-game-info {
@@ -674,4 +681,11 @@
   html.play-fit .play-view .play-btn {
     height: 48px;
   }
+}
+
+/* Telestrations' note sits on a line of its own above the host's buttons. */
+.play-view .play-cta-stack .play-cta-note {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 6px;
 }

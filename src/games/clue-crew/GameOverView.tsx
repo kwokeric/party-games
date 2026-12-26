@@ -1,4 +1,5 @@
 import { playerTilt } from "../../shared/Avatar";
+import { ChangeGame } from "../../shared/ChangeGame";
 import { CtaNote, PlayView } from "../../shared/Play";
 import { NextGameCard, timeChip } from "../../shared/TournamentSettings";
 import type { GameConnection } from "../../shared/useGameConnection";
@@ -35,17 +36,12 @@ export function GameOverView({ table, connection, game, settings, wordListName }
   const names = (team: Team) => membersOf(team).map((p) => p.name + (p.id === table.myId ? " (you)" : "")).join(", ");
 
   const cta = amHost ? (
-    <div className="play-cta-stack">
-      <NextGameCard
-        chips={[timeChip(settings.turnDurationMs, "turn"), ...(wordListName ? [wordListName] : [])]}
-        onChange={() => table.send({ type: "back-to-lobby" })}
-      />
-      <div className="play-cta-row">
-        <button className="play-btn cc-again-btn" type="button" onClick={() => table.send({ type: "play-again" })}>
-          Play again
-        </button>
-      </div>
-    </div>
+    <>
+      <ChangeGame gameId="clue-crew" players={table.players} className="play-btn play-change-btn" />
+      <button className="play-btn cc-again-btn" type="button" onClick={() => table.send({ type: "play-again" })}>
+        Play again
+      </button>
+    </>
   ) : (
     <CtaNote strong="Nice game!" text={`Waiting for ${host?.name ?? "the host"} to start the next one`} />
   );
@@ -54,7 +50,7 @@ export function GameOverView({ table, connection, game, settings, wordListName }
   const subtitle = myTeam === undefined ? "Game over" : myTeam === winner ? "Game over · Your team won" : "Game over · Your team lost";
 
   return (
-    <PlayView className={`cc-view is-${winner}` + (amHost ? " has-tall-cta" : "")} cta={cta}>
+    <PlayView className={`cc-view is-${winner}`} cta={cta}>
       <Topbar table={table} connection={connection} game={game} subtitle={subtitle} />
       <section className={`cc-winner is-${winner}`}>
         <h2>{TEAM_NAMES[winner]} wins!</h2>
@@ -80,6 +76,12 @@ export function GameOverView({ table, connection, game, settings, wordListName }
       </div>
       <Board cards={game.board} showKey recent={game.lastPick?.index ?? null} />
       <p className="cc-board-hint">Every card is showing now. The light ones were never picked.</p>
+      {amHost && (
+        <NextGameCard
+          chips={[timeChip(settings.turnDurationMs, "turn"), ...(wordListName ? [wordListName] : [])]}
+          onChange={() => table.send({ type: "back-to-lobby" })}
+        />
+      )}
     </PlayView>
   );
 }

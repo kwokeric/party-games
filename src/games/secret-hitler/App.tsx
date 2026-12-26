@@ -114,6 +114,7 @@ export function App() {
       <TableView
         room={room}
         amHost={amHost}
+        players={players}
         send={send}
         onSeeBoard={() => {
           if (!board) setBoard(newBoard(players));
@@ -264,7 +265,7 @@ export function App() {
   return (
     <>
       {screen}
-      {board?.winResult && <WinOverlay result={board.winResult} minimized={winMinimized} setMinimized={setWinMinimized} amHost={amHost} send={send} />}
+      {board?.winResult && <WinOverlay result={board.winResult} minimized={winMinimized} setMinimized={setWinMinimized} amHost={amHost} players={players} send={send} />}
       {myCardOpen && <MyCardOverlay deal={myRole} onClose={() => setMyCardOpen(false)} />}
     </>
   );

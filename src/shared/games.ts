@@ -162,3 +162,35 @@ export const GAMES: GameInfo[] = [
     tile: { tint: "#FDE9D9", tilt: "-5deg" },
   },
 ];
+
+/** Someone in the room; `connected: false` is a phone that's locked or gone. */
+export type PartyMember = { connected?: boolean };
+
+/** How many can play, read from the badge ("3-12 Players", "1+ Players"). */
+export function playerRange(game: GameInfo) {
+  const [, min, max] = /^(\d+)(?:-(\d+)|\+)/.exec(game.badge) ?? [];
+  return { min: Number(min ?? 1), max: max ? Number(max) : Infinity };
+}
+
+export function playersLabel(game: GameInfo) {
+  return game.badge.replace("Players", "players");
+}
+
+/**
+ * Why this group can't play a game, or null if they can. Lenient about
+ * who's away: a locked phone counts toward the minimum, but someone who
+ * may have left doesn't count against the maximum.
+ */
+export function blockedReason(game: GameInfo, players: PartyMember[]): string | null {
+  const { min, max } = playerRange(game);
+  const missing = min - players.length;
+  if (missing > 0) return `Needs ${missing} more player${missing === 1 ? "" : "s"}`;
+  if (players.filter((p) => p.connected !== false).length > max) return `Up to ${max} players`;
+  return null;
+}
+
+/** The game page's URL, carrying the room and (if there is one) the player's name. */
+export function gameUrl(path: string, code: string, name: string, host: boolean) {
+  const trimmed = name.trim().toUpperCase();
+  return `${path}?room=${code}${host ? "&host=1" : ""}${trimmed ? `&name=${encodeURIComponent(trimmed)}` : ""}`;
+}

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Avatar } from "../../shared/Avatar";
+import { ChangeGame } from "../../shared/ChangeGame";
 import { CtaNote, PlayTopbar, PlayView } from "../../shared/Play";
 import { NextGameCard, timeChip } from "../../shared/TournamentSettings";
 import { StrokesCanvas } from "./StrokesCanvas";
@@ -45,38 +46,28 @@ export function ResultsView({ room, chains, players, myId, settings, send }: Pro
   else if (me?.ready) note = { strong: "Ready", text: `Waiting for ${hostName} to start…` };
   else note = { strong: `${readyCount} of ${others.length} ready`, text: "for another game" };
 
-  const buttons = (
-    <>
-      {others.length > 0 && <CtaNote {...note} />}
-      {amHost ? (
-        <button className="play-btn" type="button" disabled={!everyoneElseReady} onClick={() => send({ type: "reset" })}>
-          Play again
-        </button>
-      ) : (
-        <button className="play-btn" type="button" disabled={me?.ready} onClick={() => send({ type: "ready" })}>
-          {me?.ready ? "Waiting…" : "Play again"}
-        </button>
-      )}
-    </>
-  );
-  const nextGame = (
-    <NextGameCard
-      chips={[timeChip(settings.roundDurationMs, "round"), settings.difficulty === "easy" ? "Easy (one word)" : "Hard (two words)"]}
-      onChange={() => send({ type: "back-to-lobby" })}
-    />
-  );
+  const noteLine = others.length > 0 && <CtaNote {...note} />;
 
   return (
     <PlayView
-      className={amHost ? "has-tall-cta" : undefined}
       cta={
         amHost ? (
           <div className="play-cta-stack">
-            {nextGame}
-            <div className="play-cta-row">{buttons}</div>
+            {noteLine}
+            <div className="play-cta-row">
+              <ChangeGame gameId="telestrations" players={players} className="play-btn play-change-btn" />
+              <button className="play-btn" type="button" disabled={!everyoneElseReady} onClick={() => send({ type: "reset" })}>
+                Play again
+              </button>
+            </div>
           </div>
         ) : (
-          buttons
+          <>
+            {noteLine}
+            <button className="play-btn" type="button" disabled={me?.ready} onClick={() => send({ type: "ready" })}>
+              {me?.ready ? "Waiting…" : "Play again"}
+            </button>
+          </>
         )
       }
     >
@@ -118,6 +109,13 @@ export function ResultsView({ room, chains, players, myId, settings, send }: Pro
           </li>
         ))}
       </ol>
+
+      {amHost && (
+        <NextGameCard
+          chips={[timeChip(settings.roundDurationMs, "round"), settings.difficulty === "easy" ? "Easy (one word)" : "Hard (two words)"]}
+          onChange={() => send({ type: "back-to-lobby" })}
+        />
+      )}
     </PlayView>
   );
 }

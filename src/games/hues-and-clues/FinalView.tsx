@@ -1,3 +1,4 @@
+import { ChangeGame } from "../../shared/ChangeGame";
 import { PlayView } from "../../shared/Play";
 import { Podium } from "../../shared/Results";
 import { NextGameCard, timeChip } from "../../shared/TournamentSettings";
@@ -21,26 +22,16 @@ export function FinalView({ table, standings, settings }: { table: Table; standi
   // Ties share a place: 1 + however many scored strictly more.
   const place = mine ? standings.filter((s) => s.score > mine.score).length + 1 : 0;
 
-  const buttons = (
-    <>
-      <button className="play-btn" type="button" disabled={ready.isReady} onClick={ready.press}>
-        {ready.meReady ? ready.readyText : ready.isReady ? "Waiting…" : "Play again"}
-      </button>
-    </>
-  );
-
   return (
     <PlayView
-      className={"hc-view" + (amHost ? " has-tall-cta" : "")}
+      className="hc-view"
       cta={
-        amHost ? (
-          <div className="play-cta-stack">
-            <NextGameCard chips={[timeChip(settings.guessDurationMs, "guess")]} onChange={() => table.send({ type: "back-to-lobby" })} />
-            <div className="play-cta-row">{buttons}</div>
-          </div>
-        ) : (
-          buttons
-        )
+        <>
+          {amHost && <ChangeGame gameId="hues-and-clues" players={table.players} className="play-btn play-change-btn" />}
+          <button className="play-btn" type="button" disabled={ready.isReady} onClick={ready.press}>
+            {ready.meReady ? ready.readyText : ready.isReady ? "Waiting…" : "Play again"}
+          </button>
+        </>
       }
     >
       <Topbar table={table} subtitle={`Game over · ${standings.length} round${standings.length === 1 ? "" : "s"}`} />
@@ -69,6 +60,7 @@ export function FinalView({ table, standings, settings }: { table: Table; standi
             <Row key={s.id} table={table} id={s.id} name={s.name} rank={i + 4} pts={pointsText(s.score)} />
           ))}
         </ol>
+        {amHost && <NextGameCard chips={[timeChip(settings.guessDurationMs, "guess")]} onChange={() => table.send({ type: "back-to-lobby" })} />}
       </div>
     </PlayView>
   );

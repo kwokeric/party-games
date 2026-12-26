@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { connectGame, type Connection, type ConnectionStatus } from "./connection";
+import { GAMES, gameUrl } from "./games";
 import { isHostUrl, pid, playerName, room } from "./room";
 
 export type { ConnectionStatus };
@@ -19,6 +20,27 @@ export type GameConnection = {
    */
   timeUp: (endsAt: number) => void;
 };
+
+// This page's connection, for requestGameChange.
+let current: Connection | null = null;
+
+/** Asks the server to move the whole room to another game (host only). */
+export function requestGameChange(gameId: string) {
+  current?.send(JSON.stringify({ type: "change-game", gameId }));
+}
+
+type MoveMessage = { type: "move"; gameId: string; name: string | null; host: boolean };
+
+// The host picked another game: go to its lobby, in the same room. This
+// also reaches a phone that was locked at the time, when it reconnects.
+function followParty(conn: Connection, { gameId, name, host }: MoveMessage) {
+  const game = GAMES.find((g) => g.id === gameId);
+  if (!game || !room) return;
+  // Closed first, so leaving this page doesn't count as leaving the party.
+  conn.close();
+  // Replaced, so the back button doesn't lead to the game we just left.
+  location.replace(gameUrl(game.path, room, name ?? playerName, host));
+}
 
 /**
  * Connects this page to its game room (`/parties/<party>/<room>`) for as
@@ -49,13 +71,18 @@ export function useGameConnection<M = any>(party: string, onMessage: (message: M
       party,
       room,
       params: { host: isHostUrl ? "1" : "", name: playerName, pid: pid ?? "" },
-      onMessage: (data: M) => handlerRef.current(data),
+      onMessage: (data: M | MoveMessage) => {
+        if ((data as MoveMessage).type === "move") followParty(conn, data as MoveMessage);
+        else handlerRef.current(data as M);
+      },
       onStatus: setStatus,
     });
     connRef.current = conn;
+    current = conn;
     return () => {
       conn.close();
       if (connRef.current === conn) connRef.current = null;
+      if (current === conn) current = null;
     };
   }, [party]);
 

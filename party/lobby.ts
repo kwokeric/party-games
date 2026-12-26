@@ -19,6 +19,12 @@ function randomCode(): string {
 type RoomEntry = { gameId: string; createdAt: number };
 
 export default class Lobby extends Server {
+  /** The party in this room moved to another game: send its code there. */
+  async moveRoom(code: string, gameId: string) {
+    const entry = await this.ctx.storage.get<RoomEntry>(code);
+    await this.ctx.storage.put(code, { gameId, createdAt: entry?.createdAt ?? Date.now() } satisfies RoomEntry);
+  }
+
   async onRequest(request: Request): Promise<Response> {
     const url = new URL(request.url);
 

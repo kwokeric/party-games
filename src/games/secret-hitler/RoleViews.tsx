@@ -1,3 +1,4 @@
+import { ChangeGame } from "../../shared/ChangeGame";
 import { useState } from "react";
 import { RoleCard, Screen } from "./Screen";
 import type { Player, RoleDeal } from "./types";
@@ -63,11 +64,13 @@ export function RoleView({
 export function TableView({
   room,
   amHost,
+  players,
   onSeeBoard,
   send,
 }: {
   room: string | null;
   amHost: boolean;
+  players: Player[];
   onSeeBoard: () => void;
   send: (message: object) => void;
 }) {
@@ -81,9 +84,12 @@ export function TableView({
           See the board
         </button>
         {amHost ? (
-          <button className="lobby-action-btn" type="button" onClick={() => send({ type: "reset" })}>
-            Deal again
-          </button>
+          <>
+            <button className="lobby-action-btn" type="button" onClick={() => send({ type: "reset" })}>
+              Deal again
+            </button>
+            <ChangeGame gameId="secret-hitler" players={players} className="lobby-action-btn sh-change-btn" />
+          </>
         ) : (
           <p className="lobby-waiting">Waiting for the host to deal a new round…</p>
         )}

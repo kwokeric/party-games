@@ -1,0 +1,259 @@
+/* The host's Change game sheet (see ChangeGame.tsx). It sits on <body>,
+   outside the lobby and play views, so it carries its own colors. */
+
+html.cg-open {
+  overflow: hidden;
+}
+
+.cg-overlay {
+  --cg-ink: #1f1d1a;
+  --cg-ink-soft: #5c5850;
+  --cg-accent: #1f6feb;
+  --cg-display: "Bricolage Grotesque", system-ui, sans-serif;
+
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  color: var(--cg-ink);
+  font-family: Inter, system-ui, -apple-system, sans-serif;
+}
+
+.cg-scrim {
+  position: absolute;
+  inset: 0;
+  background: rgba(31, 29, 26, 0.45);
+  animation: cg-fade 0.18s ease-out;
+}
+
+.cg-sheet {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  max-height: calc(100% - 24px);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  border-radius: 28px 28px 0 0;
+  background: #ffffff;
+  outline: none;
+  animation: cg-rise 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.cg-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 16px 8px 20px;
+}
+
+.cg-head h2 {
+  margin: 0;
+  font-family: var(--cg-display);
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.cg-head p {
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: var(--cg-ink-soft);
+}
+
+.cg-close {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #eceae5;
+  border-radius: 14px;
+  background: #ffffff;
+  color: var(--cg-ink);
+}
+
+.cg-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 0 12px;
+  list-style: none;
+}
+
+.cg-game {
+  width: 100%;
+  min-height: 56px;
+  padding: 7px 10px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border: none;
+  border-radius: 14px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.cg-game:disabled {
+  opacity: 1;
+}
+
+.cg-game.is-picked {
+  background: #e8f0fd;
+}
+
+.cg-tile {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+}
+
+.cg-tile svg {
+  width: 22px;
+  height: 22px;
+}
+
+/* The registry icons are drawn in the old brand blue; ink them instead. */
+.cg-tile svg [stroke]:not([stroke="none"]) {
+  stroke: var(--cg-ink);
+}
+.cg-tile svg [fill]:not([fill="none"]),
+.cg-tile svg[fill]:not([fill="none"]) {
+  fill: var(--cg-ink);
+}
+
+.cg-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.cg-name b {
+  font-family: var(--cg-display);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.cg-name small {
+  font-size: 13px;
+  color: var(--cg-ink-soft);
+}
+
+.cg-game.is-blocked .cg-tile {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+
+.cg-game.is-blocked .cg-name b {
+  color: #6f6a61;
+}
+
+.cg-now {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--cg-ink-soft);
+}
+
+.cg-check {
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--cg-accent);
+  color: #ffffff;
+}
+
+.cg-foot {
+  flex: none;
+  padding: 10px 12px calc(18px + env(safe-area-inset-bottom));
+}
+
+.cg-foot p {
+  margin: 0 0 8px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: #c0392b;
+}
+
+.cg-move {
+  width: 100%;
+  height: 54px;
+  padding: 0 12px;
+  border: none;
+  border-radius: 16px;
+  background: var(--cg-accent);
+  color: #ffffff;
+  box-shadow: 0 4px 0 #164eaa;
+  font-family: var(--cg-display);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.cg-move:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #164eaa;
+}
+
+.cg-move:disabled {
+  opacity: 1;
+  background: #d6d2c9;
+  color: #5c5850;
+  box-shadow: none;
+}
+
+.cg-game:focus-visible,
+.cg-close:focus-visible,
+.cg-move:focus-visible {
+  outline: 3px solid #8ab6f7;
+  outline-offset: 1px;
+}
+
+/* Wide screens: a card in the middle instead of a sheet. */
+@media (min-width: 721px) {
+  .cg-overlay {
+    align-items: center;
+  }
+
+  .cg-sheet {
+    border-radius: 28px;
+  }
+}
+
+@keyframes cg-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes cg-rise {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cg-scrim,
+  .cg-sheet {
+    animation: none;
+  }
+}

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { GAMES } from "./games";
+import { ChangeGame } from "./ChangeGame";
+import { GAMES, playersLabel } from "./games";
 import { playerColor, playerTilt } from "./Avatar";
 import { BackIcon, CheckIcon, CopyIcon, LogoIcon } from "./icons";
 
@@ -63,6 +64,7 @@ export type LobbyProps = {
 export function Lobby(props: LobbyProps) {
   const { gameId, title, room, subtitle = "Waiting for players to join" } = props;
   const game = GAMES.find((g) => g.id === gameId);
+  const amHost = props.players.find((p) => p.id === props.myId)?.isHost ?? false;
 
   // The lobby goes away when a game starts, and the game's first screen
   // takes its place in the same window. A long lobby may be scrolled all
@@ -99,12 +101,13 @@ export function Lobby(props: LobbyProps) {
                 {game && (
                   <>
                     {" · "}
-                    <span className="lobby-game-range">{game.badge.replace("Players", "players")}</span>
+                    <span className="lobby-game-range">{playersLabel(game)}</span>
                   </>
                 )}
               </p>
             </div>
           </div>
+          {amHost && <ChangeGame gameId={gameId} players={props.players} className="lobby-change-btn" />}
           <div className="lobby-code">
             <span className="lobby-code-label">Room code</span>
             <div className="lobby-code-row">

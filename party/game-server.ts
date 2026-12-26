@@ -1,4 +1,6 @@
-import { Server, type Connection } from "partyserver";
+import { getServerByName, Server, type Connection, type ConnectionContext } from "partyserver";
+import { GAMES } from "../src/shared/games";
+import type Lobby from "./lobby";
 import { AwayTracker, passHost, SEAT_GRACE_MS } from "./seats";
 
 // Shared base for every game party. It adds these on top of partyserver's
@@ -47,6 +49,15 @@ import { AwayTracker, passHost, SEAT_GRACE_MS } from "./seats";
 //    is away for SEAT_GRACE_MS without saying so (the message can't always
 //    get out) hands the role on the same way.
 
+//
+// 6. Changing games. A party keeps one room code all night, but each game
+//    has a room of its own under that code. When the host picks another
+//    game, that game's room is reset to a fresh lobby (keeping the settings
+//    it last had), the code is pointed at it, and everyone here is sent a
+//    "move" (see src/shared/useGameConnection.ts). From then on this room
+//    only does that: a phone that was locked gets its "move" when it
+//    reconnects. It wakes up again if the party comes back to this game.
+
 // Clients ping every 15s while their page is running.
 const STALE_CONNECTION_MS = 45_000;
 // A connection quiet this long is pinged by the server on each sweep.
@@ -60,6 +71,16 @@ const LEAVE_GRACE_MS = 10_000;
 // A leave beacon doesn't say which connection it's from; one this new is
 // most likely the reloaded page, so it's left open.
 const FRESH_CONNECTION_MS = 2_000;
+// After a party moves here, how long the host's phone has to load the page
+// before someone else is made host.
+const HOST_ARRIVES_MS = 30_000;
+// The phases the host can change games from: the lobby, and each game's
+// final screen. (Secret Hitler ends out loud at the "table".)
+const CHANGE_GAME_PHASES = new Set(["lobby", "final", "results", "over", "table"]);
+// What survives a reset, by field name: each game's settings, and the words
+// Imposter shouldn't repeat.
+const KEEP_ON_RESET = new Set(["settings", "maxRounds", "roundDurationMs", "guessDurationMs", "difficulty", "usedWords"]);
+const MOVED_KEY = "moved-to";
 const SAVE_DELAY_MS = 100;
 // Stored values have a size cap, and Telestrations drawings can get large,
 // so the serialized state is split across numbered keys.
@@ -67,7 +88,10 @@ const CHUNK_SIZE = 100_000;
 const CHUNK_PREFIX = "game-state:";
 const CHUNK_COUNT_KEY = "game-state-chunks";
 
-type SeatLike = { connected: boolean; connectionId: string | null; isHost: boolean };
+type SeatLike = { name: string; connected: boolean; connectionId: string | null; isHost: boolean };
+
+/** "guess-the-size" → "GuessTheSize", its binding in wrangler.jsonc. */
+const bindingName = (gameId: string) => gameId.replace(/(^|-)([a-z])/g, (_, _dash, letter: string) => letter.toUpperCase());
 
 // JSON can't hold Maps or Sets, and nearly every game keeps players in a Map.
 function replacer(_key: string, value: unknown) {
@@ -83,6 +107,17 @@ function reviver(_key: string, value: unknown) {
     if (Array.isArray(v.__set)) return new Set(v.__set);
   }
   return value;
+}
+
+/** The game asked for, if this is the host's "change-game" message. */
+function changeGameRequest(message: unknown): string | null {
+  if (typeof message !== "string" || !message.includes('"change-game"')) return null;
+  try {
+    const data = JSON.parse(message);
+    return data?.type === "change-game" && typeof data.gameId === "string" ? data.gameId : null;
+  } catch {
+    return null;
+  }
 }
 
 export abstract class GameServer<P extends SeatLike = SeatLike> extends Server {
@@ -105,6 +140,12 @@ export abstract class GameServer<P extends SeatLike = SeatLike> extends Server {
   #handledDeadline = 0;
   // Players who said they're leaving, and when.
   #leaving = new Map<string, number>();
+  // The game the party moved to, if it's no longer playing this one.
+  #movedTo: string | null = null;
+  #moving = false;
+  // The state of a brand new room, as JSON, for resetForParty.
+  #fresh = "{}";
+  #hostDueBy = 0;
 
   constructor(ctx: DurableObjectState, env: any) {
     super(ctx, env);
@@ -119,6 +160,10 @@ export abstract class GameServer<P extends SeatLike = SeatLike> extends Server {
     const originalOnConnect = self.onConnect.bind(this);
     self.onConnect = (connection: Connection, ...rest: unknown[]) => {
       connection.send(JSON.stringify({ type: "clock", now: Date.now() }));
+      if (this.#movedTo) {
+        this.#sendMove(connection, new URL((rest[0] as ConnectionContext).request.url).searchParams.get("pid"));
+        return;
+      }
       this.#live.set(connection.id, { connection, seen: Date.now(), opened: Date.now() });
       this.#startSweep();
       const result = originalOnConnect(connection, ...rest);
@@ -134,13 +179,16 @@ export abstract class GameServer<P extends SeatLike = SeatLike> extends Server {
     self.onClose = (connection: Connection, ...rest: unknown[]) => {
       this.#live.delete(connection.id);
       if (this.#live.size === 0) this.#stopSweep();
+      // Everyone leaves at once as the party moves on, which mustn't look
+      // like "everyone still here is ready" to the game.
+      if (this.#movedTo) return;
       const result = originalOnClose(connection, ...rest);
       this.#away.update(this.players, Date.now());
       return this.#thenSave(result);
     };
 
     const originalOnAlarm = self.onAlarm.bind(this);
-    self.onAlarm = () => this.#thenSave(this.#runTimeout(originalOnAlarm, false));
+    self.onAlarm = () => (this.#movedTo ? undefined : this.#thenSave(this.#runTimeout(originalOnAlarm, false)));
 
     const originalOnMessage = self.onMessage.bind(this);
     self.onMessage = (connection: Connection, message: unknown) => {
@@ -152,6 +200,7 @@ export abstract class GameServer<P extends SeatLike = SeatLike> extends Server {
       }
       // The answer to the sweep's ping.
       if (message === "pong") return;
+      if (this.#movedTo || this.#moving) return;
       if (message === "leave") {
         const pid = this.connIndex.get(connection.id);
         if (pid) this.#markLeaving(pid, connection);
@@ -160,8 +209,74 @@ export abstract class GameServer<P extends SeatLike = SeatLike> extends Server {
       if (message === "time-up") {
         return this.#thenSave(this.#runTimeout(originalOnAlarm, true));
       }
+      const gameId = changeGameRequest(message);
+      if (gameId) return this.#changeGame(connection, gameId);
       return this.#thenSave(originalOnMessage(connection, message));
     };
+  }
+
+  // The host picked another game (see 6 above).
+  async #changeGame(connection: Connection, gameId: string) {
+    const player = this.players.get(this.connIndex.get(connection.id) ?? "");
+    const namespace = (this.env as any)[bindingName(gameId)];
+    if (!player?.isHost || !CHANGE_GAME_PHASES.has(this.phase)) return;
+    if (!namespace || !GAMES.some((g) => g.id === gameId) || namespace.idFromName(this.name).equals(this.ctx.id)) return;
+
+    this.#moving = true;
+    try {
+      // The new room is ready, and the code leads to it, before anyone goes.
+      const target = (await getServerByName(namespace, this.name)) as unknown as GameServer;
+      await target.resetForParty();
+      const lobby = (await getServerByName((this.env as any).Lobby, "global")) as unknown as Lobby;
+      await lobby.moveRoom(this.name, gameId);
+      await this.ctx.storage.put(MOVED_KEY, gameId);
+      await this.ctx.storage.deleteAlarm();
+      this.#movedTo = gameId;
+    } catch (err) {
+      // The host's sheet offers another try when nothing happens.
+      console.error("Couldn't change games.", err);
+      return;
+    } finally {
+      this.#moving = false;
+    }
+    for (const live of this.#live.values()) this.#sendMove(live.connection, this.connIndex.get(live.connection.id) ?? null);
+  }
+
+  // Everyone keeps their name, and only the host at the time arrives as one.
+  #sendMove(connection: Connection, pid: string | null) {
+    const player = pid ? this.players.get(pid) : undefined;
+    try {
+      connection.send(JSON.stringify({ type: "move", gameId: this.#movedTo, name: player?.name ?? null, host: player?.isHost ?? false }));
+    } catch {}
+  }
+
+  /**
+   * A party is moving to this game, maybe back to it: an empty lobby, with
+   * the settings from last time. Called by the room they're coming from.
+   */
+  async resetForParty() {
+    const self = this as any;
+    // Anyone still connected here is a leftover from an earlier visit.
+    for (const { connection } of this.#live.values()) {
+      try {
+        connection.close(4002, "reset");
+      } catch {}
+    }
+    this.#live.clear();
+    this.#stopSweep();
+    this.connIndex.clear();
+    this.#leaving.clear();
+    const fresh = JSON.parse(this.#fresh, reviver) as Record<string, unknown>;
+    for (const key of this.persistKeys) {
+      if (!KEEP_ON_RESET.has(key)) self[key] = fresh[key];
+    }
+    this.#away = new AwayTracker();
+    this.#handledDeadline = 0;
+    this.#hostDueBy = Date.now() + HOST_ARRIVES_MS;
+    this.#movedTo = null;
+    await this.ctx.storage.delete(MOVED_KEY);
+    await this.ctx.storage.deleteAlarm();
+    await this.save();
   }
 
   // Runs the game's timeout handler (its onAlarm) at most once per
@@ -221,7 +336,7 @@ export abstract class GameServer<P extends SeatLike = SeatLike> extends Server {
     const url = new URL(request.url);
     if (request.method === "POST" && url.pathname.endsWith("/leave")) {
       const pid = url.searchParams.get("pid");
-      if (pid && this.players.has(pid)) this.#markLeaving(pid);
+      if (pid && !this.#movedTo && this.players.has(pid)) this.#markLeaving(pid);
       return new Response(null, { status: 204 });
     }
     return new Response("Not found", { status: 404 });
@@ -249,6 +364,7 @@ export abstract class GameServer<P extends SeatLike = SeatLike> extends Server {
   // lobby, of seats away too long, and makes sure the host is someone who's
   // still here. Run by the sweep and after each "leave".
   #settleSeats() {
+    if (this.#movedTo || this.#moving) return;
     const now = Date.now();
     let changed = false;
     for (const [id, at] of this.#leaving) {
@@ -260,7 +376,8 @@ export abstract class GameServer<P extends SeatLike = SeatLike> extends Server {
     // Mid-game, seats stay until the next round, but a host who's gone
     // shouldn't hold everyone up until then.
     const gone = new Set(this.#away.expired(this.players, now, SEAT_GRACE_MS));
-    if (passHost(this.players, gone)) changed = true;
+    const hostOnTheWay = now < this.#hostDueBy && ![...this.players.values()].some((p) => p.isHost);
+    if (!hostOnTheWay && passHost(this.players, gone)) changed = true;
     if (changed) {
       this.broadcastPlayers();
       this.scheduleSave();
@@ -281,6 +398,9 @@ export abstract class GameServer<P extends SeatLike = SeatLike> extends Server {
   }
 
   async onStart() {
+    // Runs once, before anything has changed the fields from their defaults.
+    this.#fresh = this.#stateJson();
+    this.#movedTo = (await this.ctx.storage.get<string>(MOVED_KEY)) ?? null;
     const count = await this.ctx.storage.get<number>(CHUNK_COUNT_KEY);
     if (!count) return;
     const keys = Array.from({ length: count }, (_, i) => CHUNK_PREFIX + i);
@@ -314,11 +434,15 @@ export abstract class GameServer<P extends SeatLike = SeatLike> extends Server {
     }, SAVE_DELAY_MS);
   }
 
-  async save() {
+  #stateJson() {
     const self = this as any;
     const state: Record<string, unknown> = {};
     for (const key of this.persistKeys) state[key] = self[key];
-    const json = JSON.stringify(state, replacer);
+    return JSON.stringify(state, replacer);
+  }
+
+  async save() {
+    const json = this.#stateJson();
 
     const entries: Record<string, unknown> = {};
     let count = 0;

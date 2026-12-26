@@ -1,3 +1,4 @@
+import { ChangeGame } from "../../shared/ChangeGame";
 import { PlayTopbar, PlayView } from "../../shared/Play";
 import { Podium, ResultRow } from "../../shared/Results";
 import { NextGameCard, tournamentChips } from "../../shared/TournamentSettings";
@@ -20,28 +21,21 @@ export function FinalView({ room, final, players, myId, settings, send }: Props)
   const me = players.find((p) => p.id === myId);
   const indexOf = (id: string) => players.findIndex((p) => p.id === id);
 
-  const buttons = (
-    <>
-      <button className="play-btn" type="button" disabled={me?.ready} onClick={() => send({ type: "ready" })}>
-        {me?.ready ? "Waiting…" : "Play again"}
-      </button>
-    </>
+  const playAgain = (
+    <button className="play-btn" type="button" disabled={me?.ready} onClick={() => send({ type: "ready" })}>
+      {me?.ready ? "Waiting…" : "Play again"}
+    </button>
   );
 
-  // The host also gets the next game's settings, and can take everyone
-  // back to the lobby to change them instead of a straight rematch.
+  // The host can also move everyone to another game, or take them back to
+  // the lobby to change this one's settings.
   return (
     <PlayView
-      className={me?.isHost ? "has-tall-cta" : undefined}
       cta={
-        me?.isHost ? (
-          <div className="play-cta-stack">
-            <NextGameCard chips={[DIFFICULTY_TITLES[settings.difficulty], ...tournamentChips(settings)]} onChange={() => send({ type: "back-to-lobby" })} />
-            <div className="play-cta-row">{buttons}</div>
-          </div>
-        ) : (
-          buttons
-        )
+        <>
+          {me?.isHost && <ChangeGame gameId="guess-the-size" players={players} className="play-btn play-change-btn" />}
+          {playAgain}
+        </>
       }
     >
       <PlayTopbar title="Guess the Size" subtitle={`Game over · ${maxRounds} round${maxRounds === 1 ? "" : "s"}`} room={room} />
@@ -76,6 +70,8 @@ export function FinalView({ room, final, players, myId, settings, send }: Props)
           ))}
         </ol>
       </section>
+
+      {me?.isHost && <NextGameCard chips={[DIFFICULTY_TITLES[settings.difficulty], ...tournamentChips(settings)]} onChange={() => send({ type: "back-to-lobby" })} />}
     </PlayView>
   );
 }

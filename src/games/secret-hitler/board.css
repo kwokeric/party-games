@@ -551,3 +551,14 @@
   background: rgba(255, 255, 255, 0.06);
   color: rgba(255, 255, 255, 0.4);
 }
+
+/* "Change game", quieter than "Deal again" beside it. */
+.lobby-action-btn.sh-change-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: transparent;
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+}

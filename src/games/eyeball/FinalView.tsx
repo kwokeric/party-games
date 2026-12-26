@@ -1,3 +1,4 @@
+import { ChangeGame } from "../../shared/ChangeGame";
 import { PlayTopbar, PlayView } from "../../shared/Play";
 import { Podium, ResultRow } from "../../shared/Results";
 import { NextGameCard } from "../../shared/TournamentSettings";
@@ -26,20 +27,15 @@ export function FinalView({ room, final, players, myId, settings, send }: Props)
     </button>
   );
 
-  // The host also sees the next game's settings, with a way back to the
-  // lobby to change them.
+  // The host can also move everyone to another game, or take them back to
+  // the lobby to change this one's settings.
   return (
     <PlayView
-      className={me?.isHost ? "has-tall-cta" : undefined}
       cta={
-        me?.isHost ? (
-          <div className="play-cta-stack">
-            <NextGameCard chips={settingsChips(settings)} onChange={() => send({ type: "back-to-lobby" })} />
-            <div className="play-cta-row">{playAgain}</div>
-          </div>
-        ) : (
-          playAgain
-        )
+        <>
+          {me?.isHost && <ChangeGame gameId="eyeball" players={players} className="play-btn play-change-btn" />}
+          {playAgain}
+        </>
       }
     >
       <PlayTopbar title="Eyeball" subtitle={`Game over · ${order.length} rounds`} room={room} />
@@ -75,6 +71,8 @@ export function FinalView({ room, final, players, myId, settings, send }: Props)
           ))}
         </ol>
       </section>
+
+      {me?.isHost && <NextGameCard chips={settingsChips(settings)} onChange={() => send({ type: "back-to-lobby" })} />}
     </PlayView>
   );
 }

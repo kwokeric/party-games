@@ -1,7 +1,8 @@
 import { useState } from "react";
+import { ChangeGame } from "../../shared/ChangeGame";
 import type { WinResult } from "./board";
 import { RoleCard } from "./Screen";
-import type { RoleDeal } from "./types";
+import type { Player, RoleDeal } from "./types";
 
 function CloseIcon({ size }: { size: number }) {
   return (
@@ -22,12 +23,14 @@ export function WinOverlay({
   minimized,
   setMinimized,
   amHost,
+  players,
   send,
 }: {
   result: WinResult;
   minimized: boolean;
   setMinimized: (minimized: boolean) => void;
   amHost: boolean;
+  players: Player[];
   send: (message: object) => void;
 }) {
   const liberalWin = result.winner === "liberal";
@@ -46,9 +49,12 @@ export function WinOverlay({
           <p className="sh-win-overlay-reason">{result.reason}</p>
           <div className="sh-card-actions">
             {amHost ? (
-              <button className="lobby-action-btn" type="button" onClick={() => send({ type: "reset" })}>
-                Deal again
-              </button>
+              <>
+                <button className="lobby-action-btn" type="button" onClick={() => send({ type: "reset" })}>
+                  Deal again
+                </button>
+                <ChangeGame gameId="secret-hitler" players={players} className="lobby-action-btn sh-change-btn" />
+              </>
             ) : (
               <p className="lobby-waiting">Waiting for the host to deal a new round…</p>
             )}

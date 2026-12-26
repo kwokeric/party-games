@@ -81,15 +81,15 @@ export function TournamentSettingsPanel({
 }
 
 /**
- * The host's "Next game" card on the final screen (styled by
- * shared/play.css): the settings the next game would use, and a Change
- * button that takes everyone back to the lobby to adjust them.
+ * The host's settings card, last on the final screen (styled by
+ * shared/play.css): what "Play again" would use, and an Edit button that
+ * takes everyone back to the lobby to adjust it.
  */
 export function NextGameCard({ chips, onChange }: { chips: string[]; onChange: () => void }) {
   return (
-    <section className="play-next-game" aria-label="Next game">
+    <section className="play-next-game" aria-label="Settings for the next game">
       <div className="play-next-game-info">
-        <span className="play-next-game-label">Next game</span>
+        <span className="play-next-game-label">Play again with</span>
         <div className="play-next-game-chips">
           {chips.map((chip) => (
             <span key={chip}>{chip}</span>
@@ -98,7 +98,7 @@ export function NextGameCard({ chips, onChange }: { chips: string[]; onChange: (
       </div>
       <button className="play-next-game-btn" type="button" onClick={onChange}>
         <SettingsIcon />
-        Change
+        Edit
       </button>
     </section>
   );
