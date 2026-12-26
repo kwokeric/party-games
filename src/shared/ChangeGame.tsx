@@ -92,7 +92,7 @@ function Sheet({ gameId, players, onClose }: { gameId: string; players: PartyMem
             return (
               <li key={game.id}>
                 <button
-                  className={"cg-game" + (selected ? " is-picked" : "") + (blocked ? " is-blocked" : "")}
+                  className={"cg-game" + (selected ? " is-picked" : "") + (current || blocked ? " is-off" : "")}
                   type="button"
                   aria-pressed={selected}
                   disabled={current || Boolean(blocked) || state === "moving"}
@@ -112,7 +112,7 @@ function Sheet({ gameId, players, onClose }: { gameId: string; players: PartyMem
                     <b>{game.title}</b>
                     <small>{blocked ?? playersLabel(game)}</small>
                   </span>
-                  {current && <span className="cg-now">Now</span>}
+                  {current && <span className="cg-playing">Playing</span>}
                   {selected && (
                     <span className="cg-check">
                       <CheckIcon size={13} />

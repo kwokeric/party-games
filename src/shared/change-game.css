@@ -155,16 +155,16 @@ html.cg-open {
   color: var(--cg-ink-soft);
 }
 
-.cg-game.is-blocked .cg-tile {
+.cg-game.is-off .cg-tile {
   filter: grayscale(1);
   opacity: 0.45;
 }
 
-.cg-game.is-blocked .cg-name b {
+.cg-game.is-off .cg-name b {
   color: #6f6a61;
 }
 
-.cg-now {
+.cg-playing {
   font-size: 13px;
   font-weight: 600;
   color: var(--cg-ink-soft);
