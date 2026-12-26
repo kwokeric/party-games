@@ -64,7 +64,6 @@ export type LobbyProps = {
 export function Lobby(props: LobbyProps) {
   const { gameId, title, room, subtitle = "Waiting for players to join" } = props;
   const game = GAMES.find((g) => g.id === gameId);
-  const amHost = props.players.find((p) => p.id === props.myId)?.isHost ?? false;
 
   // The lobby goes away when a game starts, and the game's first screen
   // takes its place in the same window. A long lobby may be scrolled all
@@ -107,7 +106,6 @@ export function Lobby(props: LobbyProps) {
               </p>
             </div>
           </div>
-          {amHost && <ChangeGame gameId={gameId} players={props.players} className="lobby-change-btn" />}
           <div className="lobby-code">
             <span className="lobby-code-label">Room code</span>
             <div className="lobby-code-row">
@@ -173,12 +171,13 @@ function IntroCard({
 
 // The host counts as ready, since they're the one who starts the game.
 function PlayerList(props: LobbyProps) {
-  const { players, showReady = true, roster, hint, action } = props;
+  const { gameId, players, myId, showReady = true, roster, hint, action } = props;
+  const amHost = players.find((p) => p.id === myId)?.isHost ?? false;
   const readyCount = players.filter((p) => p.isHost || p.ready).length;
   return (
     <>
       {roster ?? <PlayerRows {...props} />}
-      <div className="lobby-start-bar">
+      <div className={"lobby-start-bar" + (amHost ? " has-change" : "")}>
         <div className="lobby-start-status">
           <strong className="lobby-ready-count" hidden={!showReady || players.length === 0}>
             {readyCount} of {players.length} ready
@@ -187,6 +186,7 @@ function PlayerList(props: LobbyProps) {
             {hint}
           </p>
         </div>
+        {amHost && <ChangeGame gameId={gameId} players={players} className="lobby-change-btn" />}
         {action && (
           <button
             className={"lobby-action-btn" + (action.active ? " is-ready" : "")}

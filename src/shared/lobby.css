@@ -167,23 +167,6 @@
   font-weight: 600;
 }
 
-/* The host's way to move the whole room to another game. */
-.lobby-view .lobby-change-btn {
-  position: relative;
-  height: 48px;
-  padding: 0 20px;
-  border-radius: 14px;
-  background: var(--lb-accent-soft);
-  color: var(--lb-accent-dark);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  font-family: var(--lb-display);
-  font-size: 15px;
-  font-weight: 700;
-}
-
 .lobby-view .lobby-code {
   position: relative;
   display: flex;
@@ -748,6 +731,35 @@
   display: none;
 }
 
+/* The host's way to move the whole room to another game: under the Start
+   button here, beside it on phones (like the final screens' bar). */
+.lobby-view .lobby-change-btn {
+  height: 50px;
+  padding: 0 8px;
+  border: 2px solid var(--lb-ink);
+  border-radius: 16px;
+  background: #ffffff;
+  color: var(--lb-ink);
+  box-shadow: 0 4px 0 var(--lb-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-family: var(--lb-display);
+  font-size: 17px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.lobby-view .lobby-change-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 var(--lb-ink);
+}
+
+.lobby-view .has-change .lobby-action-btn {
+  order: -1;
+}
+
 /* --- Phones ------------------------------------------------------------- */
 
 @media (max-width: 720px) {
@@ -800,12 +812,6 @@
   .lobby-view .lobby-banner p {
     margin-top: 4px;
     font-size: 13px;
-  }
-
-  .lobby-view .lobby-change-btn {
-    flex: 1 1 100%;
-    height: 44px;
-    border-radius: 12px;
   }
 
   .lobby-view .lobby-code {
@@ -1000,6 +1006,31 @@
     height: 52px;
     padding: 0 22px;
     font-size: 17px;
+  }
+
+  /* The host's two buttons share the row, under the ready count. */
+  .lobby-view .lobby-shell:has(.has-change) {
+    padding-bottom: 160px;
+  }
+
+  .lobby-view .lobby-start-bar.has-change {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .lobby-view .has-change .lobby-start-status {
+    flex: 0 0 100%;
+    flex-flow: row wrap;
+    align-items: baseline;
+    gap: 0 8px;
+  }
+
+  .lobby-view .has-change .lobby-change-btn,
+  .lobby-view .has-change .lobby-start-status ~ .lobby-action-btn {
+    order: 1;
+    flex: 1 1 0;
+    height: 54px;
+    padding: 0 8px;
   }
 
   /* With nothing to say on the left, the button takes the full bar. */
