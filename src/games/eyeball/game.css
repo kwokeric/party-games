@@ -81,8 +81,13 @@
 
 /* --- The round card: prompt and stage ------------------------------------ */
 
+/* Quick taps and holds shouldn't select the words, or pop up a phone's
+   copy menu. */
 .play-view .eb-round {
   gap: 12px;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .eb-prompt {
