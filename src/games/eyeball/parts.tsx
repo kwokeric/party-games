@@ -1,5 +1,6 @@
 import { useEffect, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { Answer, Point } from "./rules";
+import type { Result } from "./types";
 
 // Pieces every minigame shares: the prompt above the stage, the square
 // stage itself, the "get ready" countdown and dragging inside an SVG.
@@ -21,6 +22,15 @@ export type PlayProps<S> = {
   setNote: (note: string | null) => void;
 };
 
+/** What a minigame's results drawing is given. */
+export type RevealProps<S> = {
+  spec: S;
+  /** Best first. */
+  results: Result[];
+  indexOf: (id: string) => number;
+  myId: string | null;
+};
+
 export function Prompt({ kicker, title, sub }: { kicker: string; title: ReactNode; sub?: ReactNode }) {
   return (
     <div className="eb-prompt">
@@ -34,6 +44,11 @@ export function Prompt({ kicker, title, sub }: { kicker: string; title: ReactNod
 /** The square stage a round is drawn on. Dark for Tempo's tapping. */
 export function Stage({ children, dark, className }: { children: ReactNode; dark?: boolean; className?: string }) {
   return <div className={"eb-stage" + (dark ? " is-dark" : "") + (className ? ` ${className}` : "")}>{children}</div>;
+}
+
+/** A filled polygon. */
+export function Shape({ points, fill }: { points: Point[]; fill: string }) {
+  return <polygon points={points.map((p) => p.join(",")).join(" ")} fill={fill} />;
 }
 
 /** Half the width of a Badge. */

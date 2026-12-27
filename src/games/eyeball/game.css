@@ -180,6 +180,16 @@
   fill: var(--pv-accent);
 }
 
+.eb-svg-label.is-on-dark {
+  font-size: 90px;
+  fill: #ffffff;
+}
+
+.eb-svg-label.is-end {
+  font-size: 34px;
+  fill: var(--pv-ink-soft);
+}
+
 .eb-svg-label.is-soft {
   fill: var(--pv-ink-soft);
 }
@@ -467,6 +477,11 @@
   cursor: default;
 }
 
+/* Balance's results: the shape tips toward its heavier side. */
+.eb-tip {
+  transition: transform 0.7s cubic-bezier(0.4, 0, 0.6, 1);
+}
+
 /* Stands in for the countdown ring during Clock. */
 .eb-ring-off {
   flex: none;
@@ -487,6 +502,10 @@
   .eb-get-ready b,
   .countdown-ring.urgent {
     animation: none;
+  }
+
+  .eb-tip {
+    transition: none;
   }
 
   .eb-pulse.is-on {

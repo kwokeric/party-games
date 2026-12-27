@@ -49,7 +49,7 @@ export function LobbyView({ room, players, myId, settings, send, changeSettings 
       }
       howTo={
         <>
-          <li>Quick tests of your eye, in a random order: Count, Angle, Track, Tempo, Split and Clock.</li>
+          <li>Quick tests of your eye, picked at random: count dots, slice shapes, fill glasses, keep a beat and more.</li>
           <li>Watch closely, then give your best guess before the timer runs out.</li>
           <li>Each round is scored out of 100 for how close you get. Best average at the end wins.</li>
         </>
@@ -90,10 +90,17 @@ function SettingsPanel({ settings, changeSettings }: Pick<Props, "settings" | "c
     changeSettings({ ...settings, kinds: KINDS.filter(on) });
   };
 
-  let roundsSub = "One of each minigame";
-  if (kinds.length === 0) roundsSub = "Pick a minigame below";
-  else if (rounds < kinds.length) roundsSub = `A random ${rounds} of your ${kinds.length} minigames`;
-  else if (rounds > kinds.length) roundsSub = kinds.length === 1 ? "The same minigame every round" : "Some minigames come up more than once";
+  const roundsSubs = {
+    none: "Pick a minigame below",
+    few: `A random ${rounds} of ${kinds.length} minigames`,
+    each: "One of each minigame",
+    lone: "The same minigame every round",
+    repeats: "Some come up more than once",
+  };
+  let roundsSub: keyof typeof roundsSubs = "each";
+  if (kinds.length === 0) roundsSub = "none";
+  else if (rounds < kinds.length) roundsSub = "few";
+  else if (rounds > kinds.length) roundsSub = kinds.length === 1 ? "lone" : "repeats";
 
   return (
     <div id="lobby-settings-panel" className="lobby-panel">
@@ -120,7 +127,7 @@ function SettingsPanel({ settings, changeSettings }: Pick<Props, "settings" | "c
       <div className="eb-set-row">
         <div>
           <div className="eb-set-label">Rounds</div>
-          <div className="eb-set-sub">{roundsSub}</div>
+          <StableText className="eb-set-sub" options={roundsSubs} current={roundsSub} />
         </div>
         <div className="lobby-stepper">
           <button className="lobby-stepper-btn" type="button" aria-label="Fewer rounds" disabled={rounds <= MIN_ROUNDS} onClick={() => setRounds(rounds - 1)}>

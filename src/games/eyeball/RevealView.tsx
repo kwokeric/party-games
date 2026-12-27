@@ -1,9 +1,14 @@
 import { ConnectionStatus, CtaNote, PlayTopbar, PlayView, RoundTrack } from "../../shared/Play";
 import { ResultRow } from "../../shared/Results";
 import { AngleReveal, angleFormat } from "./Angle";
+import { BalanceReveal, balanceFormat } from "./Balance";
 import { ClockReveal, clockFormat } from "./Clock";
 import { CountReveal, countFormat } from "./Count";
+import { MeetReveal, meetFormat } from "./Meet";
+import { PourReveal, pourFormat } from "./Pour";
 import { KIND_TITLES, type Answer, type Spec } from "./rules";
+import { SizeReveal, sizeFormat } from "./SameSize";
+import { SliceReveal, sliceFormat } from "./Slice";
 import { SplitReveal, splitFormat } from "./Split";
 import { TempoReveal, tempoFormat } from "./Tempo";
 import { TrackReveal, trackFormat } from "./Track";
@@ -25,6 +30,11 @@ const FORMATS: Record<Spec["kind"], (answer: Answer, error: number, spec: Spec) 
   tempo: tempoFormat,
   split: splitFormat,
   clock: clockFormat,
+  slice: sliceFormat,
+  pour: pourFormat,
+  balance: balanceFormat,
+  size: sizeFormat,
+  meet: meetFormat,
 };
 
 export function RevealView({ room, connected, reveal, players, myId, send }: Props) {
@@ -32,7 +42,7 @@ export function RevealView({ room, connected, reveal, players, myId, send }: Pro
   const me = players.find((p) => p.id === myId);
   const readyCount = players.filter((p) => p.ready).length;
   const indexOf = (id: string) => players.findIndex((p) => p.id === id);
-  const shared = { results, indexOf };
+  const shared = { results, indexOf, myId };
 
   return (
     <PlayView
@@ -62,6 +72,16 @@ export function RevealView({ room, connected, reveal, players, myId, send }: Pro
           <TempoReveal spec={spec} {...shared} />
         ) : spec.kind === "clock" ? (
           <ClockReveal spec={spec} {...shared} />
+        ) : spec.kind === "slice" ? (
+          <SliceReveal spec={spec} {...shared} />
+        ) : spec.kind === "pour" ? (
+          <PourReveal spec={spec} {...shared} />
+        ) : spec.kind === "balance" ? (
+          <BalanceReveal spec={spec} {...shared} />
+        ) : spec.kind === "size" ? (
+          <SizeReveal spec={spec} {...shared} />
+        ) : spec.kind === "meet" ? (
+          <MeetReveal spec={spec} {...shared} />
         ) : (
           <SplitReveal spec={spec} {...shared} />
         )}

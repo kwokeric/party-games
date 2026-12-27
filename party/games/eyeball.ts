@@ -19,7 +19,7 @@ import {
   type Spec,
 } from "../../src/games/eyeball/rules";
 
-// Eyeball: quick minigames (Count, Angle, Track, Tempo, Split, Clock) in a
+// Eyeball: quick minigames (Count, Angle, Slice, Pour and more) in a
 // random order. The host picks which ones, how many rounds and how hard. Every round
 // scores players out of 100 for how close they got; best average wins.
 

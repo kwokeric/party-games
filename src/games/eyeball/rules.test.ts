@@ -6,6 +6,7 @@ import {
   COUNT_NORMAL_MS,
   CLOCK_MAX_S,
   CLOCK_MIN_S,
+  DEFAULT_ROUNDS,
   DEFAULT_SETTINGS,
   KINDS,
   LAUNCH_MAX,
@@ -220,9 +221,14 @@ describe("scoreFromError", () => {
 });
 
 describe("settings", () => {
-  it("starts with every minigame, one round each", () => {
+  it("starts with every minigame in the pool, six of them a game", () => {
     expect(DEFAULT_SETTINGS.kinds).toEqual(KINDS);
-    expect(DEFAULT_SETTINGS.rounds).toBe(KINDS.length);
+    expect(DEFAULT_SETTINGS.rounds).toBe(DEFAULT_ROUNDS);
+    expect(new Set(makeOrder(DEFAULT_SETTINGS.kinds, DEFAULT_ROUNDS, seeded(4))).size).toBe(6);
+  });
+
+  it("allows enough rounds to play every minigame", () => {
+    expect(MAX_ROUNDS).toBeGreaterThanOrEqual(KINDS.length);
   });
 
   it("keeps only known minigames, in the lobby's order", () => {

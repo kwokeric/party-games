@@ -2,10 +2,31 @@
 // it) and the page (which draws it). Everything here is plain data and pure
 // functions, so both sides get the same answer from the same round.
 
-export type Kind = "count" | "angle" | "track" | "tempo" | "split" | "clock";
+import {
+  BALANCE_LEFT,
+  BALANCE_W,
+  SQUARE_MAX,
+  SQUARE_MIN,
+  balancePoint,
+  biggerPiece,
+  cleanCut,
+  makeBalance,
+  makeMeet,
+  makePour,
+  makeSize,
+  makeSlice,
+  squareSide,
+  type BalanceSpec,
+  type MeetSpec,
+  type PourSpec,
+  type SizeSpec,
+  type SliceSpec,
+} from "./shapes";
+
+export type Kind = "count" | "angle" | "track" | "tempo" | "split" | "clock" | "slice" | "pour" | "balance" | "size" | "meet";
 
 /** Every minigame, in the order the lobby lists them. */
-export const KINDS: Kind[] = ["count", "angle", "track", "tempo", "split", "clock"];
+export const KINDS: Kind[] = ["count", "angle", "track", "tempo", "split", "clock", "slice", "pour", "balance", "size", "meet"];
 
 export const KIND_TITLES: Record<Kind, string> = {
   count: "Count",
@@ -14,6 +35,11 @@ export const KIND_TITLES: Record<Kind, string> = {
   tempo: "Tempo",
   split: "Split",
   clock: "Clock",
+  slice: "Slice",
+  pour: "Pour",
+  balance: "Balance",
+  size: "Same Size",
+  meet: "Meet",
 };
 
 /**
@@ -27,6 +53,11 @@ export const ZERO_SCORE_AT: Record<Kind, number> = {
   tempo: 0.3, // gaps 30% off
   split: 0.3, // 30% of the line off
   clock: 0.4, // 40% too long or short
+  slice: 0.25, // a quarter of the shape on the wrong side
+  pour: 0.4, // 40% of the glass off
+  balance: 0.25, // a quarter of the shape's width off
+  size: 0.6, // 60% too big or small
+  meet: 0.6, // 0.6 seconds off
 };
 
 /**
@@ -40,6 +71,11 @@ export const ROUND_MS: Record<Kind, number> = {
   tempo: 35_000,
   split: 20_000,
   clock: 30_000,
+  slice: 25_000,
+  pour: 25_000,
+  balance: 20_000,
+  size: 20_000,
+  meet: 20_000,
 };
 
 /* ---------------- Settings ---------------- */
@@ -60,8 +96,10 @@ export type Settings = { kinds: Kind[]; rounds: number; difficulty: Difficulty }
 
 export const MIN_ROUNDS = 1;
 export const MAX_ROUNDS = 12;
+/** Fewer than there are minigames, so each game is a different mix. */
+export const DEFAULT_ROUNDS = 6;
 
-export const DEFAULT_SETTINGS: Settings = { kinds: [...KINDS], rounds: KINDS.length, difficulty: "normal" };
+export const DEFAULT_SETTINGS: Settings = { kinds: [...KINDS], rounds: DEFAULT_ROUNDS, difficulty: "normal" };
 
 /** Tidies settings from a page: known minigames only, in KINDS order, and rounds in range. */
 export function cleanSettings(next: unknown, current: Settings): Settings {
@@ -146,11 +184,12 @@ export type SplitSpec = {
 /** Hold a button for this many seconds. A timer shows for the first showMs, if there is one. */
 export type ClockSpec = { kind: "clock"; seconds: number; showMs?: number };
 
-export type Spec = CountSpec | AngleSpec | TrackSpec | TempoSpec | SplitSpec | ClockSpec;
+export type Spec = CountSpec | AngleSpec | TrackSpec | TempoSpec | SplitSpec | ClockSpec | SliceSpec | PourSpec | BalanceSpec | SizeSpec | MeetSpec;
 
 /**
  * A player's answer: a number for most rounds (ms held, for Clock), the
- * gaps between taps (ms) for Tempo.
+ * gaps between taps (ms) for Tempo, and both ends of the cut (x, y, x, y)
+ * for Slice.
  */
 export type Answer = number | number[];
 
@@ -417,6 +456,16 @@ export function makeRound(kind: Kind, difficulty: Difficulty, random: Random = M
       return makeSplit(random, difficulty);
     case "clock":
       return makeClock(random, difficulty);
+    case "slice":
+      return makeSlice(random, difficulty);
+    case "pour":
+      return makePour(random, difficulty);
+    case "balance":
+      return makeBalance(random, difficulty);
+    case "size":
+      return makeSize(random, difficulty);
+    case "meet":
+      return makeMeet(random, difficulty);
   }
 }
 
@@ -427,6 +476,7 @@ export function cleanAnswer(spec: Spec, value: unknown): Answer | null {
     if (!value.every((g) => typeof g === "number" && Number.isFinite(g) && g > 30 && g < 5_000)) return null;
     return value.map((g) => Math.round(g));
   }
+  if (spec.kind === "slice") return cleanCut(spec.shape, value);
   if (typeof value !== "number" || !Number.isFinite(value)) return null;
   switch (spec.kind) {
     case "count":
@@ -438,7 +488,14 @@ export function cleanAnswer(spec: Spec, value: unknown): Answer | null {
     case "split":
       return round3(Math.max(0, Math.min(1, value)));
     case "clock":
+    case "meet":
       return Math.round(Math.max(0, Math.min(60_000, value)));
+    case "pour":
+      return Math.round(Math.max(0, Math.min(100, value)) * 10) / 10;
+    case "balance":
+      return Math.round(Math.max(BALANCE_LEFT, Math.min(BALANCE_LEFT + BALANCE_W, value)));
+    case "size":
+      return Math.round(Math.max(SQUARE_MIN, Math.min(SQUARE_MAX, value)));
   }
 }
 
@@ -465,6 +522,16 @@ export function answerError(spec: Spec, answer: Answer): number {
       return Math.abs((answer as number) - splitTarget(spec));
     case "clock":
       return Math.abs((answer as number) - spec.seconds * 1000) / (spec.seconds * 1000);
+    case "slice":
+      return Math.abs(biggerPiece(spec.shape, answer as number[]) - spec.big) / 100;
+    case "pour":
+      return Math.abs((answer as number) - spec.target) / 100;
+    case "balance":
+      return Math.abs((answer as number) - balancePoint(spec.shape)) / BALANCE_W;
+    case "size":
+      return Math.abs(((answer as number) / squareSide(spec)) ** 2 - 1);
+    case "meet":
+      return Math.abs((answer as number) - spec.meetMs) / 1000;
   }
 }
 

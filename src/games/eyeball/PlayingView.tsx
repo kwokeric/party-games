@@ -3,13 +3,22 @@ import { ConnectionStatus, CountdownRing, CtaNote, PlayTopbar, PlayView, RoundTr
 import type { GameConnection } from "../../shared/useGameConnection";
 import { useNoScroll } from "../../shared/useNoScroll";
 import { AnglePlay } from "./Angle";
+import { BalancePlay } from "./Balance";
 import { ClockPlay } from "./Clock";
 import { CountPlay } from "./Count";
-import { KIND_TITLES, type Answer } from "./rules";
+import { MeetPlay } from "./Meet";
+import { PourPlay } from "./Pour";
+import { KIND_TITLES, type Answer, type Kind } from "./rules";
+import { SizePlay } from "./SameSize";
+import { SlicePlay } from "./Slice";
 import { SplitPlay } from "./Split";
 import { TempoPlay } from "./Tempo";
 import { TrackPlay } from "./Track";
 import type { Player, Round } from "./types";
+
+// These send their answer by themselves (the last tap, letting go), so they
+// have no Lock in button.
+const SENDS_ITSELF: Kind[] = ["tempo", "clock", "pour", "meet"];
 
 type Props = {
   connection: GameConnection;
@@ -47,9 +56,7 @@ export function PlayingView({ connection, round, players }: Props) {
 
   const answeredCount = players.filter((p) => p.answered).length;
   const play = { locked, setDraft, submit, setNote };
-  // Tempo and Clock send their answer by themselves (the last tap, letting
-  // go of the button), so they have no Lock in button.
-  const sendsItself = spec.kind === "tempo" || spec.kind === "clock";
+  const sendsItself = SENDS_ITSELF.includes(spec.kind);
 
   const cta =
     sendsItself ? (
@@ -101,6 +108,16 @@ export function PlayingView({ connection, round, players }: Props) {
           <TempoPlay spec={spec} {...play} />
         ) : spec.kind === "clock" ? (
           <ClockPlay spec={spec} {...play} />
+        ) : spec.kind === "slice" ? (
+          <SlicePlay spec={spec} {...play} />
+        ) : spec.kind === "pour" ? (
+          <PourPlay spec={spec} {...play} />
+        ) : spec.kind === "balance" ? (
+          <BalancePlay spec={spec} {...play} />
+        ) : spec.kind === "size" ? (
+          <SizePlay spec={spec} {...play} />
+        ) : spec.kind === "meet" ? (
+          <MeetPlay spec={spec} {...play} />
         ) : (
           <SplitPlay spec={spec} {...play} />
         )}
