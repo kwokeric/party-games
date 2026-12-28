@@ -1,6 +1,6 @@
-import { globSync } from "node:fs";
+import { globSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { defineConfig } from "vite";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { cloudflare } from "@cloudflare/vite-plugin";
 
@@ -21,6 +21,15 @@ const pages: Record<string, string> = Object.fromEntries(
   ]),
 );
 
+/** Has every built page reload itself if one of its files doesn't load. */
+const retryLoad: Plugin = {
+  name: "retry-load",
+  apply: "build",
+  transformIndexHtml: () => [
+    { tag: "script", injectTo: "head-prepend", children: readFileSync(resolve(root, "shared/retry-load.js"), "utf8") },
+  ],
+};
+
 export default defineConfig({
   root,
   publicDir: resolve(import.meta.dirname, "public"),
@@ -39,6 +48,7 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    retryLoad,
     cloudflare({ configPath: resolve(import.meta.dirname, "wrangler.jsonc") }),
   ],
 });
